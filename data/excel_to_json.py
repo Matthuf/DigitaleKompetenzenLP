@@ -68,7 +68,7 @@ if 'Weiterbildung' in wb.sheetnames:
             assert not th or not themes or th in themes, f"Unbekannter Themenbereich bei {sid}: {th}"
         subs[str(sid)]["pd"] = {"primary": prim or None, "secondary": sec or None}
 out = {"instrument": "Digitale Kompetenzen Lehrpersonen Kanton Schwyz", "version": "SZ-2026.1-entwurf",
-       "source": "DigCompEdu Bavaria, ALP Dillingen (Itemtexte ausgelesen am 28.09.2026); Kurzfassung Kanton Schwyz (Entwurf 30.09.2026)",
+       "source": "DigCompEdu Bavaria, ALP Dillingen (Itemtexte ausgelesen am 28.09.2026); Kurzfassung Kanton Schwyz (Entwurf 30.11.2026)",
        "levels": [{"level": i+1, "roman": r, "label": l} for i, (r, l) in enumerate(LEVELS)],
        "areas": areas,
        "pd": {"provider": "fobizz", "lead": PD_LEAD, "themes": themes}}
