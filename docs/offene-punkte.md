@@ -127,7 +127,7 @@ Insgesamt 153 automatisierte Tests.
 
 **Briefing:** Das Word-Briefing für die externe Fachperson ist nachgeführt (Fassung 3). Die Änderungen ab dem 29.9. sind darin noch nicht enthalten.
 
-**Itemtexte:** Die Excel `data/items_master.xlsx` im Repository ist die Datei mit Kurzfassung und Einleitungen (plus Blätter «Weiterbildung» und «Themen fobizz»). Textänderungen im Kapitelreiter, Spalte E vornehmen (Fettdruck wird übernommen), danach `python3 data/excel_to_json.py` und `python3 build.py`, oder die Excel Claude geben.
+**Itemtexte:** Die Excel `data/items_master.xlsx` im Repository ist die Datei mit Kurzfassung und Einleitungen (plus Blätter «Weiterbildung» und «Themen fobizz»). Textänderungen im Kapitelreiter, Spalte E vornehmen (Fettdruck wird übernommen); Spalte F enthält den Entwurf der Fassung Zyklus 1 (wird noch nicht eingelesen), danach `python3 data/excel_to_json.py` und `python3 build.py`, oder die Excel Claude geben.
 
 ---
 
@@ -151,6 +151,8 @@ Insgesamt 153 automatisierte Tests.
 | – | ~~**E-Mail-Versand der Einladungen vom Server freischalten?** (früher Nr. 12)~~ | Entschieden 5.10.: nein, kein eigener Mailserver. Das Rektorat verschickt Einladungen über das eigene E-Mail-Programm (mailto mit eingesetztem Link), umgesetzt 5.10. («Einladungen ohne Mailserver»). Der eingebaute SMTP-Versand (`lib/mail.js`) bleibt unkonfiguriert. Er liesse sich später ohne Code-Änderung über die Vercel-Variablen `SMTP_*`, `MAIL_FROM`, `APP_URL` aktivieren, setzt dann aber SMTP-Dienst, SPF/DKIM und eine Klärung mit dem Datenschutz voraus. |
 | 13 | **Stufenbox neben den Aussagen** beibehalten? | Umgesetzt (30.9.). Vorteil: Stufenlogik sofort erkennbar, Wiedererkennung im Profil. Risiko: Die sichtbare Rangfolge kann Antworten nach oben ziehen (soziale Erwünschtheit). Im Pilot bzw. beim lauten Denken beobachten; Ausblenden wäre ein kleiner Eingriff. |
 | 14 | **Löschrecht der Lehrpersonen:** Genügt der Weg über die Hilfe? | Umgesetzt (30.9.): Knopf aus der Auswertung entfernt, Funktion in der Hilfe. Beim Gespräch mit dem Datenschutz mitnehmen, ob dieser Weg für das Löschrecht ausreicht und ob er in der Datenschutzerklärung genannt sein muss. |
+| 18 | **Zyklus nach der Wahl sperren?** | Grundsatz (1.12.): Die Zyklus-Angabe lässt sich nicht mehr ändern, weil sie die Fassung der Aussagen bestimmt. Vorschlag: Sperre ab der ersten gespeicherten Antwort (nicht schon bei der Wahl), deutlicher Hinweis bei der Wahl, Korrektur nur über «neu beginnen» (Antworten werden verworfen). Entscheid zum Zeitpunkt der Sperre offen. |
+| – | ~~Gleiche Aussagen für alle Zyklen?~~ | Entschieden 1.12.: nein. Zyklus 1 erhält eigene Aussagen, wo die heutigen nicht passen; Bereiche, Teilbereiche und Stufen bleiben gleich. Zyklus 1 → Fassung Zyklus 1, Zyklus 2 und 3 → heutige Fassung. Zyklus wird Pflichtangabe; «zyklusübergreifend» mit Folgefrage nach dem Hauptzyklus. Auswertung der Schule zeigt bei gemischten Antworten beide Fassungen, die persönliche Auswertung nur die eigene. Zweck: Weiterbildungsbedarf, kein Vergleich zwischen Zyklen. |
 | – | ~~**Hosting:** beim AFI oder weiter bei Vercel/Neon? (früher Nr. 1)~~ | Entschieden 4.11.: Betrieb über Vercel und Neon (Region Frankfurt), auch für die Liveversion; kein Umzug zum AFI. Gehört so ins ISDS-Konzept und in die Datenschutzerklärung (US-Anbieter, Datenstandort EU). Eigene Adresse (z. B. Subdomain von sz.ch) weiterhin möglich, wäre separat zu klären. |
 | – | ~~Mindestgruppe 5 beibehalten?~~ | Entschieden 30.9.: entfällt vollständig (Rückmeldung Datenschutz). |
 | – | ~~Offline-Version behalten?~~ | Entschieden 29.9.: bleibt, aber nur für die persönliche Selbsteinschätzung. |
@@ -162,6 +164,10 @@ Insgesamt 153 automatisierte Tests.
 
 - [x] **Kurzfassung und Einleitungen** in den Fragebogen übernommen (30.9.)
 - [x] **Kurzfassung gegenlesen** im Team (Excel, Kapitelreiter Spalte E), danach neu einlesen (30.11.; Einleitungen im Format «Beispiele für …:» beibehalten)
+- [x] **Entwurf Fassung Zyklus 1** in der Excel, Kapitelreiter Spalte F (1.12.): 91 Aussagen (15 Teilbereiche vollständig, dazu 2.3-III) und 17 Einleitungen; leere Zelle = wie Spalte E. Regeln im Blatt «Info». Noch nicht im Tool.
+- [ ] **Fassung Zyklus 1 gegenlesen** im Team und mit Lehrpersonen aus Kindergarten und Unterstufe
+- [ ] **Begriff in Zyklus 1:** Entwurf verwendet «Kinder»; Teilbereiche ohne eigene Fassung (z. B. 1.1, 5.1) sagen weiterhin «Lernende». Angleichen?
+- [ ] **fobizz:** prüfen, ob es Angebote für Kindergarten und Unterstufe gibt; sonst laufen Empfehlungen für Zyklus 1 ins Leere
 - [ ] **Redaktionsleitfaden Stufenlogik** festhalten (Kriterium pro Stufe; steht im Blatt «Info» der Excel)
 - [ ] **KI-Aussagen** innerhalb der bestehenden Bereiche ergänzen, gleich in der gekürzten Form
 - [ ] **Lautes Denken** mit 3–5 Lehrpersonen und Messung der Ausfülldauer im Pilot
@@ -199,6 +205,7 @@ Insgesamt 153 automatisierte Tests.
 - [ ] **Screenreader-Test**. Die automatische Prüfung (axe, WCAG 2.1 AA) ist ohne Befund.
 - [ ] **Datenschutzerklärung** speziell für dieses Angebot. Heute führt der Link zur allgemeinen Seite von sz.ch. Neu zu erwähnen: Auswertungen ab der ersten Teilnahme, Weg zum Löschen über die Hilfe.
 - [ ] **Bericht auch als Word** (Wunsch 5.10., später umsetzen, Weg festgelegt): Die Word-Datei (.docx) entsteht im Browser durch ein eigenes Skript ohne Fremdbibliothek (z. B. `public/assets/docx.js`, ZIP ohne Kompression plus Word-XML). Inhalt wie der Bericht: Überschriften und Listen als Word-Formate, Kennzahlen und «Anzahl pro Stufe» als Word-Tabellen, Diagramme als PNG (wie «Als Bild speichern»), Legenden als farbige Quadrate im Text. Layout einfacher als im PDF (Netz und Listen untereinander); Diagramme nur als Bilder, nicht bearbeitbar. Keine Daten über den Server. Bedienung: im Dialog «Bericht zusammenstellen» zwei Schaltflächen «Als PDF drucken» und «Als Word herunterladen», gleiche Auswahl; für Rektorat und Schulleitung. Aufwand rund ein halber Tag inkl. Prüfen in Word. Verworfen: Server mit Bibliothek `docx` (zusätzlicher Datenfluss, kein Vorteil), HTML mit .doc-Endung (Warnung in Word, Diagramme fehlen).
+- [ ] **Fassung Zyklus 1 umsetzen** (nach dem Gegenlesen): `excel_to_json.py` liest Spalte F; eigene Instrumentversion pro Fassung und Speicherung bei jeder Teilnahme; Zyklus als Pflichtangabe vor den Fragen, Folgefrage für «zyklusübergreifend»; Sperre nach Entscheid 18; Auswertung der Schule mit beiden Fassungen, persönliche Auswertung, PDF und Offline-Version nur mit der eigenen
 - [ ] Optional: in der Auswertung sichtbar machen, wie oft Personen fast überall dieselbe Stufe wählen (ohne Einzelpersonen zu zeigen)
 - [ ] Optional: Auswertung eigener Fragen einklappbar machen, falls Schulen sehr viele Fragen erfassen
 - [ ] Optional: AVS-Bereich (`admin.js`) bei Schulhäusern ebenfalls nur die Zyklen der Trägerstufe anbieten. Der Server lehnt andere bereits ab (4.10.), die Oberfläche zeigt aber noch alle drei.
