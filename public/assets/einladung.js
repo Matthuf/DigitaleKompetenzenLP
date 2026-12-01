@@ -22,7 +22,9 @@
         <h2>${reset ? 'Neues Passwort festlegen' : 'Zugang einrichten'}</h2></div>
       ${reset
         ? `<p>Für den Zugang <b>${esc(inv.username)}</b>${inv.school ? ' · ' + esc(inv.school) : inv.traeger ? ' · ' + esc(inv.traeger) : ''}.</p>`
-        : `<p>Sie wurden eingeladen als <b>${esc(inv.roleText)}</b>. ${inv.role === 'traeger'
+        : `<p>Sie wurden eingeladen als <b>${esc(inv.roleText)}</b>. ${inv.role === 'admin'
+          ? 'Damit verwalten Sie Schulträger und Zugänge, die Vorgabe AVS und die kantonale Auswertung. Später melden Sie sich unter /admin an.'
+          : inv.role === 'traeger'
           ? 'Damit eröffnen Sie Erhebungen für alle Schulhäuser Ihres Schulträgers, sehen deren Auswertung und verwalten Schulhäuser und Zugänge.'
           : 'Damit verteilen Sie den Link Ihres Schulhauses, sehen dessen Rücklauf und Auswertung und können eigene Erhebungen eröffnen.'}</p>`}
       <form class="stack" id="inv-form">
@@ -41,12 +43,12 @@
       msg.textContent = '';
       if ($('#inv-pw').value !== $('#inv-pw2').value) { msg.textContent = 'Die beiden Passwörter stimmen nicht überein.'; return; }
       try {
-        await api('POST', 'invite/' + encodeURIComponent(token), {
+        const r = await api('POST', 'invite/' + encodeURIComponent(token), {
           password: $('#inv-pw').value,
           username: reset ? undefined : $('#inv-user').value,
           display_name: reset ? undefined : $('#inv-name').value,
         });
-        location.href = '/leitung';
+        location.href = r && r.role === 'admin' ? '/admin' : '/leitung';
       } catch (err) { msg.textContent = err.message; }
     });
   }

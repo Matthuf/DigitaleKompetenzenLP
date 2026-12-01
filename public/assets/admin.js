@@ -12,7 +12,7 @@
   const parseKind = (v) => (/beide|gesamt|alle|primar.*sek|sek.*primar|1\s*[-–]\s*3/i.test(v || '') ? 'gesamt' : /sek|bezirk|zyklus\s*3/i.test(v || '') ? 'sek' : 'primar');
 
   /* ---------- Reiter ---------- */
-  const TABS = ['traeger', 'import', 'runden', 'auswertung', 'protokoll'];
+  const TABS = ['traeger', 'import', 'runden', 'auswertung', 'protokoll', 'konten'];
   function route() {
     const tab = decodeURIComponent(location.hash.slice(1)).split('/')[0];
     const name = TABS.includes(tab) ? tab : 'traeger';
@@ -21,6 +21,7 @@
     if (name === 'runden') loadRounds();
     if (name === 'auswertung') openKanton();
     if (name === 'protokoll') loadAudit();
+    if (name === 'konten') loadAdmins();
   }
   window.addEventListener('hashchange', route);
 
@@ -263,7 +264,7 @@
   const ACTION = {
     anmeldung: 'Anmeldung', anmeldung_fehlgeschlagen: 'Anmeldung fehlgeschlagen', passwort_geaendert: 'Passwort geändert',
     passwort_link_erstellt: 'Passwort-Link erstellt', passwort_link_eingeloest: 'Passwort-Link eingelöst',
-    einladung_erstellt: 'Einladung erstellt', einladung_angenommen: 'Einladung angenommen', einladung_verschickt: 'Einladung per E-Mail verschickt', einladung_versand_fehlgeschlagen: 'E-Mail-Versand fehlgeschlagen', zugang_geloescht: 'Zugang gelöscht',
+    einladung_erstellt: 'Einladung erstellt', einladung_avs_erstellt: 'Einladung AVS-Konto erstellt', notfallzugang_verwendet: 'Notfallzugang verwendet (Passwort zurückgesetzt)', einladung_angenommen: 'Einladung angenommen', einladung_verschickt: 'Einladung per E-Mail verschickt', einladung_versand_fehlgeschlagen: 'E-Mail-Versand fehlgeschlagen', zugang_geloescht: 'Zugang gelöscht',
     schule_erfasst: 'Schule erfasst', schule_geloescht: 'Schule gelöscht', schultraeger_geloescht: 'Schulträger gelöscht', import: 'Liste importiert',
     erhebung_eroeffnet: 'Erhebung eröffnet', schule_aufgenommen: 'Schulhaus in Erhebung aufgenommen', erhebung_abgeschlossen: 'Erhebung abgeschlossen', erhebung_geoeffnet: 'Erhebung wieder geöffnet',
     auswertung_angesehen: 'Auswertung angesehen', kantonsauswertung_angesehen: 'Kantonale Auswertung angesehen',
@@ -279,6 +280,53 @@
       <tbody>${rows.map((r) => `<tr><td class="small">${esc(new Date(r.at).toLocaleString('de-CH'))}</td><td>${who(r)}</td><td>${esc(ACTION[r.action] || r.action)}</td><td class="small">${esc(r.target || '')}</td></tr>`).join('')}</tbody>`
       : '<tbody><tr><td class="muted">Noch keine Einträge.</td></tr></tbody>';
   }
+
+  /* ---------- AVS-Konten: Stellvertretung einladen, Link für neues Passwort ---------- */
+  const AVS_FROM = 'Amt für Volksschulen und Sport';
+  const AVS_ROLE = 'AVS-Verwaltung (Amt für Volksschulen und Sport)';
+  async function loadAdmins() {
+    const t = $('#adm-table');
+    let d;
+    try { d = await api('GET', 'admin/admins'); } catch (err) { t.innerHTML = `<tbody><tr><td class="error">${esc(err.message)}</td></tr></tbody>`; return; }
+    $('#adm-single').hidden = d.users.length > 1 || d.invitations.length > 0;
+    t.innerHTML = `<thead><tr><th scope="col">Person</th><th scope="col">E-Mail</th><th scope="col">Letzte Anmeldung</th><th scope="col"><span class="sr-only">Aktionen</span></th></tr></thead>
+      <tbody>${d.users.map((u) => `<tr><td><b>${esc(u.display_name || u.username)}</b>${u.self ? ' <span class="small muted">(Sie)</span>' : ''}<br><span class="small muted">${esc(u.username)}</span></td>
+        <td class="small">${esc(u.email || '–')}</td><td>${u.last_login ? date(u.last_login) : '–'}</td>
+        <td>${u.self ? '<span class="small muted">Eigenes Passwort unter «Passwort ändern»</span>' : `<div class="row" style="gap:4px"><button class="btn quiet" type="button" data-areset="${u.id}">Link für neues Passwort</button><span class="confirm" data-adel="${u.id}"></span></div>`}</td></tr>`).join('')}</tbody>`;
+    $('#adm-inv').innerHTML = d.invitations.length ? `<h3>Offene Einladungen</h3><ul class="list-plain team-list">${d.invitations.map((i) => `<li><span class="row" style="gap:6px 10px"><span>${esc(i.name || i.email || 'Ohne Namen')} <span class="small muted">· ${esc(i.email || '')}</span></span>${UI.inviteChip(i)}</span>
+      <span class="row" style="gap:6px"><button class="btn quiet small" type="button" data-arenew="${i.id}">Erneut senden</button><span class="confirm" data-aidel="${i.id}"></span></span></li>`).join('')}</ul>` : '';
+    UI.bindChips($('#adm-inv'));
+    $$('[data-areset]').forEach((b) => b.addEventListener('click', async () => {
+      const u = d.users.find((x) => x.id === b.dataset.areset);
+      try {
+        const r = await api('POST', `admin/admins/${u.id}/reset`);
+        UI.invitePanel($('#adm-once'), { ...r, reset: true, name: u.display_name, from: AVS_FROM });
+      } catch (err) { $('#adm-msg').textContent = err.message; }
+    }));
+    $$('[data-adel]').forEach((el) => {
+      const u = d.users.find((x) => x.id === el.dataset.adel);
+      confirmButton(el, 'Löschen', `Zugang von «${u.display_name || u.username}» löschen?`, 'Ja, löschen', async () => { await api('DELETE', `admin/admins/${u.id}`); loadAdmins(); }, 'btn quiet');
+    });
+    $$('[data-arenew]').forEach((b) => b.addEventListener('click', async () => {
+      const i = d.invitations.find((x) => x.id === b.dataset.arenew);
+      const r = await api('POST', `admin/invitations/${i.id}/renew`, { send: false });
+      await loadAdmins();
+      UI.inviteResult($('#adm-once'), r, { email: i.email, name: i.name, roleText: AVS_ROLE, admin: true, from: AVS_FROM, renewed: true });
+    }));
+    $$('[data-aidel]').forEach((el) => confirmButton(el, 'Zurückziehen', 'Einladung zurückziehen?', 'Ja, zurückziehen', async () => { await api('DELETE', `admin/invitations/${el.dataset.aidel}`); loadAdmins(); }, 'btn quiet small'));
+  }
+  $('#form-admin').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('#adm-msg').textContent = '';
+    const body = { name: $('#adm-new-name').value.trim(), email: $('#adm-new').value.trim() };
+    if (!body.name && !body.email) { $('#adm-msg').textContent = 'Bitte mindestens Name oder E-Mail angeben.'; return; }
+    try {
+      const r = await api('POST', 'admin/admins/invitations', body);
+      $('#adm-new').value = ''; $('#adm-new-name').value = '';
+      await loadAdmins();
+      UI.inviteResult($('#adm-once'), r, { email: body.email, name: body.name, roleText: AVS_ROLE, admin: true, from: AVS_FROM });
+    } catch (err) { $('#adm-msg').textContent = err.message; }
+  });
 
   Staff.start('admin', async () => { await loadTraeger(); route(); });
 })();

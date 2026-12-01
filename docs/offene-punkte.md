@@ -204,7 +204,7 @@ Insgesamt 153 automatisierte Tests.
   - [ ] **Wiederherstellung testen:** einmal nach dem Einrichten, danach halbjährlich Dump in leere Test-Datenbank einspielen und eine Auswertung öffnen. Anleitung ins README.
   - [ ] **Datenschutzerklärung** ergänzen: Backups und Dauer, bis gelöschte Daten auch aus Backups und dem Neon-History-Window verschwunden sind.
   - Hinweis: Dieser Plan gilt nur, falls die Abklärung zu Entscheid 17 ergibt, dass die Sicherung von Neon nicht genügt.
-- [ ] **AVS-Konto:** Passwort-Wiederherstellung und mehrere Admin-Konten
+- [x] **AVS-Konto:** Passwort-Wiederherstellung und mehrere Admin-Konten (1.12.): Reiter «AVS-Konten» (Stellvertretung einladen, «Link für neues Passwort», löschen; nie das eigene Konto). Notfallzugang über die Vercel-Variable `ADMIN_RECOVERY_PASSWORD` und Redeploy, jeder Wert wirkt nur einmal, Daten bleiben unberührt (README). Verworfen: «Passwort vergessen» per E-Mail (kein Mailserver, öffentlicher Zugang zum heikelsten Konto), Wiederherstellungscodes. Offen: eine Stellvertretung im AVS bestimmen und einladen. Tests: `test/konten.test.mjs`.
 - [ ] **Schemaänderungen:** Migrationswerkzeug statt automatischer Anpassung beim Start
 - [ ] **Screenreader-Test**. Die automatische Prüfung (axe, WCAG 2.1 AA) ist ohne Befund.
 - [ ] **Datenschutzerklärung** speziell für dieses Angebot. Heute führt der Link zur allgemeinen Seite von sz.ch. Neu zu erwähnen: Auswertungen ab der ersten Teilnahme, Weg zum Löschen über die Hilfe.

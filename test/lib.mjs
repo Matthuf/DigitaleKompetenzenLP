@@ -24,7 +24,7 @@ export async function startServer(env = {}) {
   const B = `http://localhost:${p}`;
   for (let i = 0; i < 150; i++) {
     if (child.exitCode !== null) throw new Error('Server beendet:\n' + log);
-    try { await fetch(B + '/api/auth/me'); return { B, stop: () => child.kill(), log: () => log }; } catch { await new Promise((r) => setTimeout(r, 200)); }
+    try { await fetch(B + '/api/auth/me'); return { B, stop: () => new Promise((r) => { if (child.exitCode !== null) return r(); child.once('exit', r); child.kill(); }), log: () => log }; } catch { await new Promise((r) => setTimeout(r, 200)); }
   }
   child.kill();
   throw new Error('Server startet nicht:\n' + log);

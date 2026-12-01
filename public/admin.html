@@ -65,6 +65,7 @@
       <a href="#runden" data-tab="runden">Vorgabe AVS</a>
       <a href="#auswertung" data-tab="auswertung">Kantonale Auswertung</a>
       <a href="#protokoll" data-tab="protokoll">Protokoll</a>
+      <a href="#konten" data-tab="konten">AVS-Konten</a>
     </nav>
 
     <div class="tabpanel stack" id="tab-traeger" style="gap:32px">
@@ -160,6 +161,25 @@
       <div class="stack" style="gap:6px"><h2>Protokoll</h2>
         <p class="muted small" style="max-width:72ch">Die letzten 300 Aktionen: Anmeldungen, Einladungen, Passwort-Links, gelöschte Zugänge und Schulen, eröffnete Erhebungen und eingesehene Auswertungen. Ohne Passwörter, Codes, Links oder Antworten.</p></div>
       <div class="table-scroll" tabindex="0" role="region" aria-label="Protokoll"><table class="list" id="audit-table"></table></div>
+    </div>
+
+    <div class="tabpanel stack" id="tab-konten" style="gap:24px" hidden>
+      <div class="stack" style="gap:6px"><h2>AVS-Konten</h2>
+        <p class="muted small" style="max-width:76ch">Personen mit Zugang zur AVS-Verwaltung. Mit einem zweiten Konto (Stellvertretung) kann die eine Person der anderen einen Link für ein neues Passwort erzeugen, wenn sie es vergessen hat.</p></div>
+      <div class="box box--warning small" id="adm-single" hidden style="max-width:76ch"><b>Bisher gibt es nur ein AVS-Konto.</b> Wird dessen Passwort vergessen, bleibt nur der Notfallzugang über Vercel (siehe README, «Notfallzugang»). Darum eine Stellvertretung einladen.</div>
+      <div class="box box--success" id="adm-once" hidden></div>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="AVS-Konten"><table class="list" id="adm-table"></table></div>
+      <div id="adm-inv"></div>
+      <div class="stack" style="gap:12px">
+        <h3>Person einladen</h3>
+        <p class="small muted" style="max-width:76ch">Die eingeladene Person legt Benutzername und Passwort selbst fest und hat danach dieselben Rechte wie Sie. Nur Mitarbeitende des AVS einladen.</p>
+        <form class="row" id="form-admin" style="align-items:flex-end;gap:12px">
+          <div class="field"><label for="adm-new-name" class="small">Name</label><input type="text" id="adm-new-name" style="width:200px"></div>
+          <div class="field"><label for="adm-new" class="small">E-Mail</label><input type="text" id="adm-new" inputmode="email" autocomplete="off" style="width:240px"></div>
+          <button class="btn" type="submit">Einladung erstellen</button>
+        </form>
+        <p class="error small" id="adm-msg" role="alert"></p>
+      </div>
     </div>
   </section>
   <section id="report" class="report" hidden aria-hidden="true"></section>

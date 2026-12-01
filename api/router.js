@@ -660,7 +660,8 @@ async function suggestUsername(email, name) {
   return u;
 }
 // Vom AVS eingeladen: Rektorat/Hauptschulleitung. Vom Rektorat eingeladen (z. B. Verwaltung): gleiche Rechte, neutral benannt.
-const roleText = (i) => (i.role !== 'traeger' ? `Schulleitung ${i.school_name || ''}`
+const roleText = (i) => (i.role === 'admin' ? 'AVS-Verwaltung (Amt für Volksschulen und Sport)'
+  : i.role !== 'traeger' ? `Schulleitung ${i.school_name || ''}`
   : i.creator_role === 'traeger' ? `Person mit Zugang für alle Schulhäuser von ${i.traeger_name}` : `Rektorat/Hauptschulleitung ${i.traeger_name}`);
 
 // Einladung per E-Mail verschicken (falls Adresse vorhanden und Versand eingerichtet). Wirft nur beim Missbrauchsschutz.
@@ -671,7 +672,7 @@ async function mailInvite(id, token, actor, req) {
                          left join traeger t on t.id = coalesce(i.traeger_id, s.traeger_id)
                          left join users cb on cb.id = i.created_by left join schools cs on cs.id = cb.school_id
                         where i.id = $1`, [id]);
-  if (!i || !i.email || !mailConfigured()) return { status: null };
+  if (!i || !i.email || !mailConfigured() || i.role === 'admin') return { status: null }; // AVS-Konten: immer über das eigene E-Mail-Programm
   await limit('mail:' + actor.uid, 60, 3600, 'Zu viele E-Mails in kurzer Zeit. Bitte später nochmals versuchen.');
   const base = appUrl(req);
   let r;
@@ -925,6 +926,40 @@ on('POST', 'admin/invitations/:id/renew', async ({ req, params, body }) => {
   const s = await staff(req, 'admin');
   const inv = await renewInvite(params.id);
   return { ...inv, mail: body.send === false ? { status: null } : await mailInvite(inv.id, inv.token, s, req) };
+});
+/* AVS-Konten: weitere Personen einladen (Stellvertretung), ihnen einen Link für ein neues Passwort erzeugen
+ * und Zugänge löschen. Das eigene Konto verwaltet niemand selbst; mindestens ein AVS-Konto bleibt bestehen.
+ * Einladungen für AVS-Konten verschickt der Server nicht selbst (immer über das eigene E-Mail-Programm). */
+on('GET', 'admin/admins', async ({ req }) => {
+  const s = await staff(req, 'admin');
+  const users = await q(`select id, username, display_name, email, must_change_password, created_at, last_login from users where role = 'admin' order by username`);
+  const invitations = await q(`select id, name, email, created_at, expires_at, expires_at < now() as expired, mail_status, mail_sent_at, mail_error
+                                 from invitations where kind = 'invite' and role = 'admin' and used_at is null order by created_at desc`);
+  return { me: s.uid, users: users.map((u) => ({ ...u, self: u.id === s.uid })), invitations };
+});
+on('POST', 'admin/admins/invitations', async ({ req, body }) => {
+  const s = await staff(req, 'admin');
+  if (!String(body.name || '').trim() && !cleanEmail(body.email)) fail(400, 'Bitte mindestens Name oder E-Mail angeben.');
+  const inv = await createInvite({ kind: 'invite', role: 'admin', name: body.name, email: body.email, by: s.uid });
+  await audit(s, 'einladung_avs_erstellt', cleanEmail(body.email) || String(body.name || '').slice(0, 80));
+  return { ...inv, mail: { status: null } };
+});
+on('POST', 'admin/admins/:id/reset', async ({ req, params }) => {
+  const s = await staff(req, 'admin');
+  if (params.id === s.uid) fail(400, 'Das eigene Passwort ändern Sie unter «Passwort ändern».');
+  const u = await one(`select id, username, email, display_name from users where id = $1 and role = 'admin'`, [params.id]);
+  if (!u) fail(404, 'Konto nicht gefunden.');
+  const inv = await createInvite({ kind: 'reset', userId: u.id, by: s.uid });
+  await audit(s, 'passwort_link_erstellt', u.username);
+  return { ...inv, username: u.username, email: u.email };
+});
+on('DELETE', 'admin/admins/:id', async ({ req, params }) => {
+  const s = await staff(req, 'admin');
+  if (params.id === s.uid) fail(400, 'Das eigene Konto lässt sich nicht löschen.');
+  const x = await one(`delete from users where id = $1 and role = 'admin' and (select count(*) from users where role = 'admin') > 1 returning username`, [params.id]);
+  if (!x) fail(404, 'Konto nicht gefunden.');
+  await audit(s, 'zugang_geloescht', x.username);
+  return { ok: true };
 });
 on('DELETE', 'admin/invitations/:id', async ({ req, params }) => { await staff(req, 'admin'); await q(`delete from invitations where id = $1`, [params.id]); return { ok: true }; });
 

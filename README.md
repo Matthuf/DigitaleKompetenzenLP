@@ -33,7 +33,7 @@ Nur für die persönliche Selbsteinschätzung: Fragebogen, Profil, Drucken/PDF u
 
 Aufbau: **Schulträger** (Primarstufe, Sekundarstufe oder beides, z. B. Einsiedeln, Küssnacht, Gersau) → **Schulen bzw. Schulhäuser**. Die **Zyklen werden pro Schulhaus** festgelegt (Standard nach Stufe des Trägers: Primar Zyklus 1–2, Sek Zyklus 3, beides Zyklus 1–3); Rektorat oder AVS passen sie an. Ein Zyklus = für Lehrpersonen fest eingestellt, mehrere = Auswahl inkl. «zyklusübergreifend». Eine Erhebung gehört dem Träger, jede beteiligte Schule hat einen **eigenen Link**.
 
-- **AVS-Bereich**, `/admin` (intern «Admin»; im Unterschied zum «Adminbereich Schule» unter `/leitung`): erfasst Schulträger, Schulen und Zugänge, legt die **vorgegebene Erhebung** fest («Erhebung ICT-Kompetenzen Lehrpersonen Schwyz»; technisch eine «Runde») und sieht unter «Vorgabe AVS», wie vollständig sie ist (X von Y Schulträgern dabei, davon mit Teilnahmen, abgeschlossene Teilnahmen). Die **kantonale Auswertung** fasst alle Teilnahmen an der Vorgabe zusammen, nie eigene Erhebungen der Schulen, immer pro Runde, filterbar nach Zyklus, Vergleiche nach Zyklus, Berufserfahrung und Funktion. **Schwelle:** Kantonswerte erst ab Teilnahmen aus drei Schulträgern; Filter und Vergleiche nur, wenn jede Gruppe aus drei Trägern stammt (`MIN_TRAEGER`). **Keine Angaben zu Schulen oder Trägern** (weder Filter noch Namen noch IDs in der Antwort, keine Teilnahmezahlen pro Träger), keine eigenen Fragen, keine Freitexte; jede Person zählt einmal (jüngste Teilnahme der Runde). Keine Einsicht in Schulauswertungen. Unter «Protokoll» die letzten Aktionen (Anmeldungen, Einladungen, Passwort-Links, gelöschte Zugänge, eingesehene Auswertungen).
+- **AVS-Bereich**, `/admin` (intern «Admin»; im Unterschied zum «Adminbereich Schule» unter `/leitung`): erfasst Schulträger, Schulen und Zugänge, legt die **vorgegebene Erhebung** fest («Erhebung ICT-Kompetenzen Lehrpersonen Schwyz»; technisch eine «Runde») und sieht unter «Vorgabe AVS», wie vollständig sie ist (X von Y Schulträgern dabei, davon mit Teilnahmen, abgeschlossene Teilnahmen). Die **kantonale Auswertung** fasst alle Teilnahmen an der Vorgabe zusammen, nie eigene Erhebungen der Schulen, immer pro Runde, filterbar nach Zyklus, Vergleiche nach Zyklus, Berufserfahrung und Funktion. **Schwelle:** Kantonswerte erst ab Teilnahmen aus drei Schulträgern; Filter und Vergleiche nur, wenn jede Gruppe aus drei Trägern stammt (`MIN_TRAEGER`). **Keine Angaben zu Schulen oder Trägern** (weder Filter noch Namen noch IDs in der Antwort, keine Teilnahmezahlen pro Träger), keine eigenen Fragen, keine Freitexte; jede Person zählt einmal (jüngste Teilnahme der Runde). Keine Einsicht in Schulauswertungen. Unter «AVS-Konten» weitere Personen des AVS einladen (Stellvertretung) und ihnen bei Bedarf einen Link für ein neues Passwort erzeugen; Notfallzugang siehe «Auf Vercel veröffentlichen». Unter «Protokoll» die letzten Aktionen (Anmeldungen, Einladungen, Passwort-Links, gelöschte Zugänge, eingesehene Auswertungen).
 - **Vorgabe zuerst:** Eine eigene, zusätzliche Erhebung ist für ein Schulhaus erst möglich, wenn es an der aktuellen Vorgabe (neueste wählbare) teilgenommen hat und diese Erhebung abgeschlossen ist. Der Server prüft das beim Eröffnen und beim Aufnehmen eines Schulhauses.
 - **Rektorat / Hauptschulleitung**, `/leitung`: eröffnet Erhebungen für alle oder ausgewählte Schulen des Trägers, verteilt die Links oder überlässt sie den Schulleitungen, sieht alle Erhebungen des Trägers (auch jene der Schulleitungen), die Gesamtauswertung, den Filter nach Schule und «Schulen im Vergleich». Pro Runde kann das Rektorat auch alle Erhebungen der Schulen zusammen auswerten.
 - **Schulleitung**, `/leitung`: sieht Erhebungen mit einem Link für ihre Schule und davon **nur die Auswertung der eigenen Schule**. Kann selbst Erhebungen für die eigene Schule eröffnen und verwalten; Erhebungen des Rektorats verwaltet das Rektorat.
@@ -73,7 +73,7 @@ ADMIN_USERNAME=avs ADMIN_PASSWORD=ein-langes-passwort npm run dev
 
 Ohne `DATABASE_URL` läuft eine Datenbank im Arbeitsspeicher (PGlite); nach einem Neustart ist sie leer. Der lokale Server startet im Testmodus (Mindestgruppe 1) mit einem Entwicklungsschlüssel; beides ist nur lokal möglich. Beim ersten Anmelden verlangt das AVS-Startkonto ein neues Passwort.
 
-Tests: `npm test` startet für jede Testgruppe einen eigenen lokalen Server mit leerer Datenbank (185 Prüfungen, u. a. Rechte, Mindestgrössen, Sitzungen, Einladungen, Missbrauchsschutz).
+Tests: `npm test` startet für jede Testgruppe einen eigenen lokalen Server mit leerer Datenbank (215 Prüfungen, u. a. Rechte, Mindestgrössen, Sitzungen, Einladungen, Missbrauchsschutz).
 
 ## Auf Vercel veröffentlichen
 
@@ -85,6 +85,16 @@ Tests: `npm test` startet für jede Testgruppe einen eigenen lokalen Server mit 
    - E-Mail-Versand (optional): `SMTP_HOST`, `SMTP_PORT` (587 oder 465), `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` (z. B. `Digitale Kompetenzen SZ <noreply@…>`), `APP_URL` (Adresse der Anwendung für Links in E-Mails). Die Absenderdomäne muss beim E-Mail-Dienst bestätigt sein (SPF/DKIM), sonst landen Mails im Spam. Eine Adresse @sz.ch geht nur mit Einträgen des AFI.
    - `ADMIN_USERNAME` und `ADMIN_PASSWORD`: erstes AVS-Konto (wird beim ersten Aufruf angelegt, falls noch kein Admin existiert; beim ersten Anmelden muss das Passwort geändert werden)
 4. **Deployments → Redeploy**. Danach `/admin` öffnen, anmelden, Schule und Schulleitungszugang erfassen.
+5. Im AVS-Bereich unter **«AVS-Konten»** eine Stellvertretung einladen. Hat eine Person ihr Passwort vergessen, erzeugt die andere dort einen «Link für neues Passwort» (24 Stunden gültig).
+
+### Notfallzugang AVS (Passwort vergessen, niemand sonst hat Zugang)
+
+1. Vercel → Projekt → **Settings → Environment Variables**: `ADMIN_RECOVERY_PASSWORD` anlegen, mindestens 12 Zeichen, für Production. Benutzername ist `ADMIN_USERNAME`.
+2. **Deployments → Redeploy**. Beim Start setzt der Server das Passwort dieses AVS-Kontos auf den Wert der Variable (fehlt das Konto, legt er es an) und beendet dessen bestehende Sitzungen.
+3. Unter `/admin` mit Benutzername und diesem Wert anmelden; das Tool verlangt sofort ein neues Passwort.
+4. Die Variable danach wieder löschen. Jeder Wert wirkt ohnehin nur einmal (der Server merkt sich einen Fingerabdruck), weitere Redeploys ändern also nichts.
+
+Erhebungen, Antworten und alle anderen Zugänge bleiben dabei unverändert; ein Redeploy ersetzt nur den Programmcode, die Daten liegen in der Neon-Datenbank. Der Vorgang erscheint im Protokoll als «Notfallzugang verwendet».
 
 Die Serverfunktion läuft in Frankfurt (`regions: fra1` in `vercel.json`).
 
