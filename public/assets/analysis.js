@@ -31,6 +31,15 @@ window.Analysis = (function () {
       Minimum und Maximum werden zum Schutz einzelner Personen nicht gezeigt.${level === 'areas' ? ' Grundlage pro Bereich: die persönlichen Mittelwerte der Lehrpersonen.' : ''}` + cmpNote;
   }
 
+  /* Hinweis, wenn Antworten aus beiden Fassungen der Aussagen vorkommen (Entscheid 01.12.2026):
+   * gleiche Struktur, darum pro Teilbereich zusammengezählt; getrennt über Filter und Vergleich nach Zyklus. */
+  function fassungNote(data, o, print) {
+    const f = data.fassungen;
+    if (!f) return '';
+    const txt = `Enthält Antworten aus beiden Fassungen der Aussagen: ${f.z1} mit der Fassung Zyklus 1, ${f.standard} mit der Fassung Zyklus 2 und 3. Bereiche, Teilbereiche und Stufen sind gleich aufgebaut; die Antworten werden pro Teilbereich zusammengezählt.`;
+    if (print) return `<p class="small">${esc(txt)}</p>`;
+    return `<p class="small box box--info fassung-note">${esc(txt)}${o.filterText || !(data.zyklen && data.zyklen.length > 1) ? '' : ' Getrennt ansehen: Filter «Zyklus» oder der Vergleich nach Zyklen.'}</p>`;
+  }
   /* opts: title, cmpTitle, org, filterText, groups: [[key, Titel, Hinweis]], tooFewHint, showCustom */
   function render(out, data, cmp, o) {
     if (data.tooFew) {
@@ -78,6 +87,7 @@ window.Analysis = (function () {
       <section class="an-sec" id="sec-overview" aria-labelledby="h-overview">
         ${band('overview', 'Überblick')}
         <p class="small muted">${data.n} abgeschlossene Teilnahme${data.n === 1 ? '' : 'n'}${o.filterText ? ' · ' + esc(o.filterText) : quote}${o.extraText ? ' · ' + esc(o.extraText) : ''}${cagg ? ` · Veränderung gegenüber «${esc(cTitle)}»` : ''}</p>
+        ${fassungNote(data, o)}
         <div class="kpis">
           ${ITEMS.areas.map((a, i) => { const v = agg.areas[i].mean; return `<div class="kpi" style="--kpi:var(--l${v === null ? 0 : lvOf(v)})">
             <span class="kpi-name"><b>${a.id}</b> ${esc(a.short)}</span>
@@ -296,7 +306,7 @@ window.Analysis = (function () {
     const split = SUBS.filter((s) => DKCore.needGroups(agg.bySub[s.id]).spread === 'gespalten');
     r.innerHTML = `
       <div class="rp-head"><div><div class="eyebrow">${esc(o.org || '')}</div><h2>${esc(o.reportTitle || 'Digitale Kompetenzen der Lehrpersonen')}</h2>
-        <p>«${esc(o.title)}»${o.filterText ? ' · ' + esc(o.filterText) : ''} · ${data.n} abgeschlossene Teilnahme${data.n === 1 ? '' : 'n'} · Stand ${new Date().toLocaleDateString('de-CH')}</p></div></div>
+        <p>«${esc(o.title)}»${o.filterText ? ' · ' + esc(o.filterText) : ''} · ${data.n} abgeschlossene Teilnahme${data.n === 1 ? '' : 'n'} · Stand ${new Date().toLocaleDateString('de-CH')}</p>${fassungNote(data, o, true)}</div></div>
       ${cagg ? `<p class="small">Veränderung gegenüber «${esc(cTitle)}» unter den Werten.</p>` : ''}
       <div class="stat-row rp-stats">${ITEMS.areas.map((a, i) => `<div class="stat"><span class="small">${a.id} ${esc(a.short)}</span><b>${fmt(agg.areas[i].mean)}</b>${cagg && agg.areas[i].mean !== null && cagg.areas[i].mean !== null ? `<span class="small">${agg.areas[i].mean - cagg.areas[i].mean >= 0 ? '+' : ''}${fmt(agg.areas[i].mean - cagg.areas[i].mean)}</span>` : ''}</div>`).join('')}</div>
       <div class="rp-grid">

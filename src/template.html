@@ -365,17 +365,29 @@ address.contact { font-style: normal; line-height: 1.6; }
           </div>
         </div>
         <form class="panel stack" id="context-form">
-          <h3>Angaben zum Arbeitsumfeld</h3>
+          <h3>Zyklus <span class="small muted" style="font-weight:400">(Pflichtangabe)</span></h3>
           <div class="field">
-            <label for="ctx-zyklus">Zyklus</label>
-            <select id="ctx-zyklus" name="zyklus">
-              <option value="">Keine Angabe</option>
+            <label for="ctx-zyklus">In welchem Zyklus unterrichten Sie?</label>
+            <select id="ctx-zyklus" name="zyklus" aria-describedby="ctx-zyklus-hint ctx-zyklus-msg">
+              <option value="">Bitte wählen</option>
               <option value="Zyklus 1">Zyklus 1 (Kindergarten bis 2. Klasse)</option>
               <option value="Zyklus 2">Zyklus 2 (3. bis 6. Klasse)</option>
               <option value="Zyklus 3">Zyklus 3 (Sekundarstufe I)</option>
               <option value="Zyklusübergreifend">Zyklusübergreifend (z. B. SHP, DaZ, Fachlehrperson)</option>
             </select>
           </div>
+          <div class="field" id="ctx-haupt-field" hidden>
+            <label for="ctx-hauptzyklus">In welchem Zyklus unterrichten Sie hauptsächlich?</label>
+            <select id="ctx-hauptzyklus" name="hauptzyklus" aria-describedby="ctx-zyklus-hint ctx-zyklus-msg">
+              <option value="">Bitte wählen</option>
+              <option value="Zyklus 1">Zyklus 1 (Kindergarten bis 2. Klasse)</option>
+              <option value="Zyklus 2">Zyklus 2 (3. bis 6. Klasse)</option>
+              <option value="Zyklus 3">Zyklus 3 (Sekundarstufe I)</option>
+            </select>
+          </div>
+          <p class="field-error" id="ctx-zyklus-msg" role="alert"></p>
+          <p class="box box--info small" id="ctx-zyklus-hint" style="margin:0"><b>Der Zyklus bestimmt die Aussagen im Fragebogen.</b> Für Zyklus 1 (Kindergarten bis 2. Klasse) gibt es eine eigene Fassung. Nach der ersten Antwort lässt sich der Zyklus nicht mehr ändern, nur noch durch Löschen und Neubeginn.</p>
+          <h3 style="margin-top:8px">Angaben zum Arbeitsumfeld <span class="small muted" style="font-weight:400">(freiwillig)</span></h3>
           <div class="field">
             <label for="ctx-funktion">Funktion</label>
             <select id="ctx-funktion" name="funktion">
@@ -418,6 +430,7 @@ address.contact { font-style: normal; line-height: 1.6; }
           <p class="small muted" id="progress-text"></p>
           <p class="save-state" id="save-state" role="status"></p>
         </div>
+        <p class="small muted fassung-state" id="fassung-state"></p>
         <button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="areanav"><span id="nav-toggle-text"></span><span class="chev" aria-hidden="true">▾</span></button>
         <nav class="areanav" id="areanav" aria-label="Kompetenzbereiche"></nav>
       </aside>
@@ -431,7 +444,6 @@ address.contact { font-style: normal; line-height: 1.6; }
         <details class="box" id="ctx-details" style="margin-top:28px" hidden>
           <summary style="cursor:pointer"><b>Angaben zum Arbeitsumfeld</b> <span class="small muted">(freiwillig)</span> <span class="small muted" id="ctx-summary"></span></summary>
           <div class="stack" style="margin-top:14px">
-            <div class="field"><label for="ctx2-zyklus">Zyklus</label><select id="ctx2-zyklus"></select></div>
             <div class="field"><label for="ctx2-funktion">Funktion</label><select id="ctx2-funktion"></select></div>
             <div class="field"><label for="ctx2-erfahrung">Berufserfahrung</label><select id="ctx2-erfahrung"></select></div>
           </div>
@@ -605,12 +617,21 @@ window.UI = window.UI || { ITEMS, LV: ITEMS.levels,
 
   /* ---------- Zustand ---------- */
   function newState() {
-    return { format: DKCore.FORMAT, formatVersion: 1, instrumentVersion: ITEMS.version, id: uid(), created: new Date().toISOString(), updated: null, context: {}, answers: {} };
+    return { format: DKCore.FORMAT, formatVersion: 1, instrumentVersion: ITEMS.version, fassung: null, id: uid(), created: new Date().toISOString(), updated: null, context: {}, answers: {} };
   }
   function uid() { return 'r-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36); }
   function load() {
-    try { const raw = localStorage.getItem(STORE_KEY); if (!raw) return null; const s = JSON.parse(raw); return DKCore.validateRecord(s) ? s : null; } catch (e) { return null; }
+    try { const raw = localStorage.getItem(STORE_KEY); if (!raw) return null; const s = JSON.parse(raw); return DKCore.validateRecord(s) ? withFassung(s) : null; } catch (e) { return null; }
   }
+  /* Fassung der Aussagen (Entscheid 01.12.2026): Zyklus 1 → Fassung Zyklus 1, sonst heutige Fassung.
+   * Gesperrt ab der ersten Antwort. Ältere Daten ohne Angabe mit Antworten = heutige Fassung. */
+  const hasAnswers = () => Object.keys(state.answers || {}).length > 0;
+  function withFassung(r) {
+    if (r.fassung !== DKCore.Z1 && r.fassung !== DKCore.STANDARD) r.fassung = Object.keys(r.answers || {}).length ? DKCore.STANDARD : DKCore.fassungFor(r.context);
+    r.instrumentVersion = DKCore.forFassung(ITEMS, r.fassung).version;
+    return r;
+  }
+  const IT = () => DKCore.forFassung(ITEMS, state.fassung);
   function persist() {
     state.updated = new Date().toISOString();
     let ok = true;
@@ -660,7 +681,7 @@ window.UI = window.UI || { ITEMS, LV: ITEMS.levels,
   }
   levelsStrip($('#levels-strip'));
   levelsStrip($('#levels-strip-2'));
-  $('#info-version').textContent = 'Version ' + ITEMS.version + ' · ' + ITEMS.source;
+  $('#info-version').textContent = 'Version ' + Object.values(ITEMS.fassungen || {}).map((f) => f.version + ' (' + f.label + ')').join(', ') + ' · ' + ITEMS.source;
 
   /* ---------- Löschen mit Bestätigung auf der Seite ---------- */
   function resetControl(el, label) {
@@ -684,12 +705,36 @@ window.UI = window.UI || { ITEMS, LV: ITEMS.levels,
       $('#resume-text').textContent = `${p.done} von ${p.total} Fragen beantwortet` + (d ? `, zuletzt bearbeitet am ${d.toLocaleDateString('de-CH')} um ${d.toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' })} Uhr.` : '.');
       resetControl($('#reset-confirm-start'), 'Löschen und neu beginnen');
     }
-    ['zyklus', 'funktion', 'erfahrung'].forEach((k) => { $('#ctx-' + k).value = state.context[k] || ''; });
+    ['zyklus', 'hauptzyklus', 'funktion', 'erfahrung'].forEach((k) => { $('#ctx-' + k).value = state.context[k] || ''; });
+    // Gesperrt ab der ersten Antwort: Korrektur nur über «Löschen und neu beginnen»
+    const locked = has && !!state.fassung;
+    $('#ctx-zyklus').disabled = locked; $('#ctx-hauptzyklus').disabled = locked;
+    syncHaupt(); zyklusError('');
+    $('#ctx-zyklus-hint').innerHTML = locked
+      ? '<b>Der Zyklus ist gesperrt,</b> weil er die Aussagen im Fragebogen bestimmt und bereits Antworten vorliegen. Ändern lässt er sich nur mit «Löschen und neu beginnen».'
+      : '<b>Der Zyklus bestimmt die Aussagen im Fragebogen.</b> Für Zyklus 1 (Kindergarten bis 2. Klasse) gibt es eine eigene Fassung. Nach der ersten Antwort lässt sich der Zyklus nicht mehr ändern, nur noch durch Löschen und Neubeginn.';
     $('#btn-start').firstChild.textContent = has ? 'Weiter zur Selbsteinschätzung ' : 'Selbsteinschätzung starten ';
   }
+  function syncHaupt() { $('#ctx-haupt-field').hidden = $('#ctx-zyklus').value !== 'Zyklusübergreifend'; }
+  function zyklusError(msg) {
+    $('#ctx-zyklus-msg').textContent = msg;
+    $('#ctx-zyklus').setAttribute('aria-invalid', msg && !$('#ctx-zyklus').value ? 'true' : 'false');
+    $('#ctx-hauptzyklus').setAttribute('aria-invalid', msg && $('#ctx-zyklus').value && !$('#ctx-hauptzyklus').value ? 'true' : 'false');
+  }
+  $('#ctx-zyklus').addEventListener('change', () => { syncHaupt(); zyklusError(''); });
+  $('#ctx-hauptzyklus').addEventListener('change', () => zyklusError(''));
   $('#context-form').addEventListener('submit', (e) => {
     e.preventDefault();
-    ['zyklus', 'funktion', 'erfahrung'].forEach((k) => { state.context[k] = $('#ctx-' + k).value || null; });
+    ['funktion', 'erfahrung'].forEach((k) => { state.context[k] = $('#ctx-' + k).value || null; });
+    if (!(hasAnswers() && state.fassung)) {
+      const z = $('#ctx-zyklus').value, h = $('#ctx-hauptzyklus').value;
+      if (!z) { zyklusError('Bitte den Zyklus wählen. Er bestimmt, welche Aussagen Sie sehen.'); $('#ctx-zyklus').focus(); return; }
+      if (z === 'Zyklusübergreifend' && !h) { zyklusError('Bitte angeben, in welchem Zyklus Sie hauptsächlich unterrichten.'); $('#ctx-hauptzyklus').focus(); return; }
+      state.context.zyklus = z;
+      if (z === 'Zyklusübergreifend') state.context.hauptzyklus = h; else delete state.context.hauptzyklus;
+      state.fassung = DKCore.fassungFor(state.context);
+      state.instrumentVersion = IT().version;
+    }
     persist();
     const p = DKCore.progress(ITEMS, state.answers);
     const firstOpen = p.open[0];
@@ -704,7 +749,7 @@ window.UI = window.UI || { ITEMS, LV: ITEMS.levels,
       const obj = JSON.parse(await f.text());
       if (!DKCore.validateRecord(obj)) throw new Error('format');
       // Nur Kompetenzantworten und Kontext übernehmen (ältere Dateien enthielten teils Fragen einer Schule)
-      state = Object.assign(newState(), { id: obj.id, created: obj.created, updated: obj.updated, context: obj.context || {}, answers: obj.answers || {} });
+      state = withFassung(Object.assign(newState(), { id: obj.id, created: obj.created, updated: obj.updated, fassung: obj.fassung, context: obj.context || {}, answers: obj.answers || {} }));
       persist();
       $('#file-own-msg').textContent = '';
       go('result');
@@ -715,12 +760,13 @@ window.UI = window.UI || { ITEMS, LV: ITEMS.levels,
   });
 
   /* ---------- Fragebogen ---------- */
-  ['zyklus', 'funktion', 'erfahrung'].forEach((k) => {
+  ['funktion', 'erfahrung'].forEach((k) => {
     $('#ctx2-' + k).innerHTML = $('#ctx-' + k).innerHTML;
     $('#ctx2-' + k).addEventListener('change', (e) => { state.context[k] = e.target.value || null; ctxSummary(); persist(); });
   });
+  const zyklusText = (ctx) => (ctx.zyklus === 'Zyklusübergreifend' && ctx.hauptzyklus ? 'Zyklusübergreifend, hauptsächlich ' + ctx.hauptzyklus : zyklusOf({ context: ctx }));
   function ctxSummary() {
-    const vals = Object.values(state.context || {}).filter(Boolean);
+    const vals = [state.context.funktion, state.context.erfahrung].filter(Boolean);
     $('#ctx-summary').textContent = vals.length ? '· ' + vals.join(', ') : '· keine Angaben';
   }
   const steps = () => ITEMS.areas.length;
@@ -771,8 +817,10 @@ window.UI = window.UI || { ITEMS, LV: ITEMS.levels,
 
   function renderSurvey(focus) {
     if (areaIdx >= steps()) areaIdx = steps() - 1;
+    if (!state.fassung) return go('start'); // ohne Zyklus keine Fragen
+    $('#fassung-state').textContent = zyklusText(state.context) ? 'Aussagen für ' + zyklusText(state.context) : '';
     {
-      const a = ITEMS.areas[areaIdx];
+      const a = IT().areas[areaIdx];
       $('#area-eyebrow').textContent = `Bereich ${areaIdx + 1} von ${ITEMS.areas.length}`;
       $('#h-area').textContent = a.title;
       $('#area-desc').textContent = a.description;
@@ -798,7 +846,7 @@ window.UI = window.UI || { ITEMS, LV: ITEMS.levels,
     }
     const last = areaIdx === steps() - 1;
     $('#ctx-details').hidden = !last;
-    if (last) { ['zyklus', 'funktion', 'erfahrung'].forEach((k) => { $('#ctx2-' + k).value = state.context[k] || ''; }); ctxSummary(); }
+    if (last) { ['funktion', 'erfahrung'].forEach((k) => { $('#ctx2-' + k).value = state.context[k] || ''; }); ctxSummary(); }
     $('#btn-prev').hidden = areaIdx === 0;
     $('#btn-next').textContent = last ? 'Zum Ergebnis' : 'Weiter zu «' + stepTitle(areaIdx + 1) + '»';
     renderAreaNav();
@@ -897,7 +945,7 @@ window.UI = window.UI || { ITEMS, LV: ITEMS.levels,
     levelsStrip($('#result-levels'));
     $('#btn-toggle-all').textContent = 'Alle öffnen';
     const ctx = state.context || {};
-    $('#result-chips').innerHTML = [zyklusOf({ context: ctx }), ctx.funktion, ctx.erfahrung].filter(Boolean).map((c) => `<span class="chip">${esc(c)}</span>`).join('') || '<span class="small muted">Keine Angaben zum Arbeitsumfeld</span>';
+    $('#result-chips').innerHTML = [zyklusText(ctx), ctx.funktion, ctx.erfahrung, state.fassung === DKCore.Z1 ? 'Aussagen: Fassung Zyklus 1' : ''].filter(Boolean).map((c) => `<span class="chip">${esc(c)}</span>`).join('') || '<span class="small muted">Keine Angaben zum Arbeitsumfeld</span>';
     const openBox = $('#result-open');
     openBox.hidden = p.open.length === 0;
     if (p.open.length) openBox.innerHTML = `<b>${p.open.length} von ${p.total} Fragen sind noch offen</b> (${p.open.join(', ')}). Das Profil ist darum unvollständig. <button class="btn quiet" type="button" data-go="survey">Offene Fragen beantworten</button>`;
@@ -906,7 +954,7 @@ window.UI = window.UI || { ITEMS, LV: ITEMS.levels,
     $('#radar-own').innerHTML = radarSVG([{ values: scores.map((s) => s.mean), fill: 'rgba(226,0,26,0.14)', stroke: '#E2001A' }], { valueLabels: true, label: 'Netzdiagramm: Mittelwert der Stufen pro Kompetenzbereich' });
     $('#legend-own').innerHTML = 'Pro Bereich der Mittelwert der gewählten Stufen, von I Einsteigen (1) bis VI Weitergeben (6). Darunter die gerundete Stufe. «Keine Gelegenheit» zählt nicht.';
 
-    const sg = DKCore.strengthsAndGaps(ITEMS, state.answers, 3);
+    const sg = DKCore.strengthsAndGaps(IT(), state.answers, 3);
     $('#list-strengths').innerHTML = sg.strengths.map((r) => `<li class="focus-item">${badge(r.v)}<span><b>${r.s.id}</b> ${esc(r.s.title)}</span></li>`).join('') || '<li class="muted small">Noch keine Angaben.</li>';
     $('#list-gaps').innerHTML = sg.gaps.map((r) => `<li class="focus-item">${badge(r.v)}<span><b>${r.s.id}</b> ${esc(r.s.title)}</span>
       <span class="next">Nächste Stufe ${LV[r.v].roman}: ${esc(r.s.levels[r.v].text)}</span>${pdLine(r.s, r.v)}</li>`).join('') || '<li class="muted small">Keine offenen Entwicklungsfelder.</li>';
@@ -917,7 +965,7 @@ window.UI = window.UI || { ITEMS, LV: ITEMS.levels,
     $('#noopp-wrap').hidden = sg.noOpp.length === 0;
     $('#list-noopp').innerHTML = sg.noOpp.map((s) => `<li><b>${s.id}</b> ${esc(s.title)}</li>`).join('');
 
-    $('#result-areas').innerHTML = ITEMS.areas.map((a, i) => {
+    $('#result-areas').innerHTML = IT().areas.map((a, i) => {
       const sc = scores[i];
       return `<div class="area-block"><h3><span>${a.id} ${esc(a.title)}</span><span class="avg">Ø ${fmt(sc.mean)}${sc.mean ? ' · ' + LV[Math.round(sc.mean) - 1].label : ''}</span></h3>
         ${a.subareas.map((s) => {

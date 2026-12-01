@@ -54,10 +54,18 @@
       </div>
       <div class="panel stack start-panel">
         <form class="stack" id="form-start" style="gap:16px">
+          <fieldset class="ctx-fields stack" data-zyklus-field style="gap:10px">
+            <legend><b>Zyklus</b> <span class="muted small">(Pflichtangabe)</span></legend>
+            <div class="ctx-row zyklus-fields">
+              <div class="field"><label for="ctx-zyklus" class="small">In welchem Zyklus unterrichten Sie?</label><select id="ctx-zyklus" aria-describedby="ctx-zyklus-hint ctx-zyklus-msg"></select></div>
+              <div class="field" id="ctx-haupt-field" hidden><label for="ctx-hauptzyklus" class="small">In welchem Zyklus unterrichten Sie hauptsächlich?</label><select id="ctx-hauptzyklus" aria-describedby="ctx-zyklus-hint ctx-zyklus-msg"></select></div>
+            </div>
+            <p class="field-error" id="ctx-zyklus-msg" role="alert"></p>
+            <p class="box box--info small zyklus-hint" id="ctx-zyklus-hint"><b>Der Zyklus bestimmt die Aussagen im Fragebogen.</b> Für Zyklus 1 (Kindergarten bis 2. Klasse) gibt es eine eigene Fassung. Nach der ersten Antwort lässt sich der Zyklus nicht mehr ändern, nur noch durch Neubeginn.</p>
+          </fieldset>
           <fieldset class="ctx-fields">
             <legend><b>Angaben zum Arbeitsumfeld</b> <span class="muted small">(freiwillig)</span></legend>
             <div class="ctx-row">
-              <div class="field" data-zyklus-field><label for="ctx-zyklus" class="small">Zyklus</label><select id="ctx-zyklus"></select></div>
               <div class="field"><label for="ctx-funktion" class="small">Funktion</label><select id="ctx-funktion"></select></div>
               <div class="field"><label for="ctx-erfahrung" class="small">Berufserfahrung</label><select id="ctx-erfahrung"></select></div>
             </div>
@@ -100,6 +108,27 @@
     </div>
   </section>
 
+  <!-- Zyklus angeben bzw. ändern (vor den Fragen und für «neu beginnen») -->
+  <section class="view" id="v-zyklus" hidden aria-labelledby="h-zyklus">
+    <form class="stack" id="form-zyklus" style="gap:18px;max-width:680px">
+      <h2 id="h-zyklus" tabindex="-1">Zyklus angeben</h2>
+      <p>Der Zyklus bestimmt, welche Aussagen Sie im Fragebogen sehen. Für Zyklus 1 (Kindergarten bis 2. Klasse) gibt es eine eigene Fassung. Nach der ersten Antwort lässt sich der Zyklus nicht mehr ändern, nur noch durch Neubeginn.</p>
+      <div class="ctx-row zyklus-fields">
+        <div class="field"><label for="zv-zyklus">In welchem Zyklus unterrichten Sie?</label><select id="zv-zyklus" aria-describedby="zv-zyklus-msg"></select></div>
+        <div class="field" id="zv-haupt-field" hidden><label for="zv-hauptzyklus">In welchem Zyklus unterrichten Sie hauptsächlich?</label><select id="zv-hauptzyklus" aria-describedby="zv-zyklus-msg"></select></div>
+      </div>
+      <p class="field-error" id="zv-zyklus-msg" role="alert"></p>
+      <div class="box box--warning stack" id="zv-restart" style="gap:8px" hidden>
+        <p><b>Neu beginnen: Die bisherigen Antworten werden gelöscht.</b></p>
+        <p id="zv-restart-text"></p>
+      </div>
+      <div class="row">
+        <button class="btn" type="submit" id="btn-zyklus-ok">Weiter zu den Fragen</button>
+        <button class="btn quiet" type="button" id="btn-zyklus-cancel" hidden>Abbrechen</button>
+      </div>
+    </form>
+  </section>
+
   <!-- Fragebogen -->
   <section class="view" id="v-survey" hidden aria-labelledby="h-area">
     <div class="survey-grid">
@@ -109,6 +138,7 @@
           <p class="small muted" id="progress-text"></p>
           <p class="save-state" id="save-state" role="status"></p>
         </div>
+        <p class="small muted fassung-state" id="fassung-state"></p>
         <button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="areanav"><span id="nav-toggle-text"></span><span class="chev" aria-hidden="true">▾</span></button>
         <nav class="areanav" id="areanav" aria-label="Kompetenzbereiche"></nav>
       </aside>
@@ -122,7 +152,6 @@
         <details class="box" id="ctx-details" style="margin-top:28px" hidden>
           <summary style="cursor:pointer"><b>Angaben zum Arbeitsumfeld</b> <span class="small muted">(freiwillig, für die Schulauswertung)</span> <span class="small muted" id="ctx-summary"></span></summary>
           <div class="stack" style="margin-top:14px">
-            <div class="field" data-zyklus-field><label for="ctx2-zyklus">Zyklus</label><select id="ctx2-zyklus"></select></div>
             <div class="field"><label for="ctx2-funktion">Funktion</label><select id="ctx2-funktion"></select></div>
             <div class="field"><label for="ctx2-erfahrung">Berufserfahrung</label><select id="ctx2-erfahrung"></select></div>
           </div>

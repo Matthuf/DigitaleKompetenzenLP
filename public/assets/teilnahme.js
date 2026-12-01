@@ -10,20 +10,50 @@
     funktion: ['Klassenlehrperson', 'Fachlehrperson', 'Schulische Heilpädagogin / Schulischer Heilpädagoge', 'Lehrperson Deutsch als Zweitsprache', 'Andere Funktion'],
     erfahrung: ['Weniger als 5 Jahre', '5 bis 15 Jahre', 'Mehr als 15 Jahre'],
   };
-  ['ctx', 'ctx2'].forEach((p) => Object.entries(CONTEXT_OPTIONS).forEach(([k, opts]) => {
-    $(`#${p}-${k}`).innerHTML = `<option value="">Keine Angabe</option>` + opts.map((o) => Array.isArray(o) ? `<option value="${esc(o[0])}">${esc(o[1])}</option>` : `<option>${esc(o)}</option>`).join('');
+  // Funktion und Berufserfahrung: freiwillig. Zyklus: Pflicht (bestimmt die Fassung der Aussagen), eigene Felder.
+  const FREE = ['funktion', 'erfahrung'];
+  ['ctx', 'ctx2'].forEach((p) => FREE.forEach((k) => {
+    $(`#${p}-${k}`).innerHTML = `<option value="">Keine Angabe</option>` + CONTEXT_OPTIONS[k].map((o) => `<option>${esc(o)}</option>`).join('');
   }));
+  // Fragensatz einer Teilnahme (Fassung Zyklus 1 oder heutige Fassung, Entscheid 01.12.2026)
+  const itemsOf = (r) => DKCore.forFassung(ITEMS, r && r.fassung);
+  const zLabel = (v) => (CONTEXT_OPTIONS.zyklus.find(([x]) => x === v) || [v, v])[1];
   // Zyklen des Schulhauses: einer = fest (Feld entfällt), mehrere = Auswahl inkl. «zyklusübergreifend»
   let zyklen = ['Zyklus 1', 'Zyklus 2', 'Zyklusübergreifend'];
+  const zyklusFixed = () => zyklen.length === 1;
   function setZyklen(list) {
     if (Array.isArray(list) && list.length) zyklen = list;
-    ['ctx', 'ctx2'].forEach((p) => {
-      const sel = $(`#${p}-zyklus`);
-      const keep = sel.value;
-      sel.innerHTML = `<option value="">Keine Angabe</option>` + CONTEXT_OPTIONS.zyklus.filter(([v]) => zyklen.includes(v)).map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('');
+    ['ctx', 'zv'].forEach((p) => {
+      const sel = $(`#${p}-zyklus`), haupt = $(`#${p}-hauptzyklus`);
+      const keep = sel.value, keepH = haupt.value;
+      sel.innerHTML = `<option value="">Bitte wählen</option>` + CONTEXT_OPTIONS.zyklus.filter(([v]) => zyklen.includes(v)).map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('');
+      haupt.innerHTML = `<option value="">Bitte wählen</option>` + CONTEXT_OPTIONS.zyklus.filter(([v]) => v !== 'Zyklusübergreifend' && zyklen.includes(v)).map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('');
       if (zyklen.includes(keep)) sel.value = keep;
+      if (zyklen.includes(keepH)) haupt.value = keepH;
+      syncHaupt(p);
     });
-    $$('[data-zyklus-field]').forEach((f) => { f.hidden = zyklen.length === 1; });
+    $$('[data-zyklus-field]').forEach((f) => { f.hidden = zyklusFixed(); });
+  }
+  // Folgefrage nur bei «zyklusübergreifend»
+  function syncHaupt(p) { $(`#${p}-haupt-field`).hidden = $(`#${p}-zyklus`).value !== 'Zyklusübergreifend'; }
+  ['ctx', 'zv'].forEach((p) => {
+    $(`#${p}-zyklus`).addEventListener('change', () => { syncHaupt(p); zyklusError(p, ''); });
+    $(`#${p}-hauptzyklus`).addEventListener('change', () => zyklusError(p, ''));
+  });
+  function zyklusError(p, msg) {
+    $(`#${p}-zyklus-msg`).textContent = msg;
+    const z = $(`#${p}-zyklus`), h = $(`#${p}-hauptzyklus`);
+    z.setAttribute('aria-invalid', msg && !z.value ? 'true' : 'false');
+    h.setAttribute('aria-invalid', msg && z.value && !h.value ? 'true' : 'false');
+  }
+  // Zyklusangabe lesen; ohne gültige Angabe: Fehler zeigen, Feld fokussieren, null zurückgeben
+  function readZyklus(p) {
+    if (zyklusFixed()) return { zyklus: zyklen[0] };
+    const z = $(`#${p}-zyklus`).value, h = $(`#${p}-hauptzyklus`).value;
+    if (!z) { zyklusError(p, 'Bitte den Zyklus wählen. Er bestimmt, welche Aussagen Sie sehen.'); $(`#${p}-zyklus`).focus(); return null; }
+    if (z === 'Zyklusübergreifend' && !h) { zyklusError(p, 'Bitte angeben, in welchem Zyklus Sie hauptsächlich unterrichten.'); $(`#${p}-hauptzyklus`).focus(); return null; }
+    zyklusError(p, '');
+    return z === 'Zyklusübergreifend' ? { zyklus: z, hauptzyklus: h } : { zyklus: z };
   }
   setZyklen();
 
@@ -34,6 +64,7 @@
   let viewing = null;     // im Profil angezeigte Teilnahme
   let areaIdx = 0;
   let lastCode = null;     // gerade erzeugter Code (für «Zurück» zur Code-Seite)
+  let zyklusConfirmed = null; // Teilnahme, deren Zyklus in dieser Sitzung gewählt bzw. bestätigt wurde
 
   /* ---------- Adressen pro Ansicht: «Zurück» im Browser funktioniert ---------- */
   let routing = false, replaceNext = true;
@@ -54,6 +85,7 @@
         if (x) { viewing = x; renderResult(); return; }
       }
       if (h === 'code' && lastCode && me) { show('v-code'); return; }
+      if (h === 'zyklus' && me && cur && cur.campaign_status === 'open') { startSurvey(); return; }
       if (h === 'start' && TOKEN && !me) { show('v-welcome'); return; }
       renderHome();
     } finally { routing = false; }
@@ -168,18 +200,18 @@
   });
 
   /* ---------- Einstieg ---------- */
-  const readCtx = (p) => {
-    const c = Object.fromEntries(Object.keys(CONTEXT_OPTIONS).map((k) => [k, $(`#${p}-${k}`).value || null]));
-    if (zyklen.length === 1) c.zyklus = zyklen[0];
-    return c;
-  };
+  // Freiwillige Angaben aus den Feldern; Zyklus und Hauptzyklus kommen separat dazu
+  const readFree = (p) => Object.fromEntries(FREE.map((k) => [k, $(`#${p}-${k}`).value || null]));
   $('#form-start').addEventListener('submit', async (e) => {
     e.preventDefault();
     $('#start-msg').textContent = '';
+    const z = readZyklus('ctx');
+    if (!z) return;
     try {
-      const r = await api('POST', 'c/' + encodeURIComponent(TOKEN) + '/start', { context: readCtx('ctx'), remember: $('#remember-start').checked });
+      const r = await api('POST', 'c/' + encodeURIComponent(TOKEN) + '/start', { context: { ...readFree('ctx'), ...z }, remember: $('#remember-start').checked });
       await loadMe();
       cur = me.responses.find((x) => x.id === r.responseId);
+      zyklusConfirmed = cur.id;
       lastCode = r.code;
       $('#code-out').textContent = r.code;
       codeActions($('#code-actions'), r.code);
@@ -254,7 +286,8 @@
     if (saving) { pending = true; return; }
     saving = true;
     try {
-      await api('PUT', 'me/responses/' + cur.id, { answers: cur.answers, context: cur.context, custom_answers: cur.custom_answers || {} });
+      const r = await api('PUT', 'me/responses/' + cur.id, { answers: cur.answers, context: cur.context, custom_answers: cur.custom_answers || {} });
+      if (r && r.context) cur.context = r.context;
       setSaveState('Gespeichert ' + new Date().toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' }) + ' Uhr', 'ok');
     } catch (err) {
       setSaveState('Nicht gespeichert: ' + err.message, 'error');
@@ -265,27 +298,86 @@
   }
   async function flush() { clearTimeout(saveTimer); await save(); }
 
+  const answeredCount = (r) => Object.keys((r && r.answers) || {}).length;
+  // Vor den Fragen: Zyklus angeben, wenn keiner gültig ist, oder bestätigen, solange noch nichts beantwortet ist
+  // (z. B. bei einer neuen Erhebung mit dem Zyklus der letzten Teilnahme)
+  function needsZyklus(r) {
+    if (!r.fassung) return true;
+    return !zyklusFixed() && answeredCount(r) === 0 && zyklusConfirmed !== r.id;
+  }
   function startSurvey(area) {
+    setZyklen(cur.zyklen);
+    if (needsZyklus(cur)) return showZyklus(false);
     if (Number.isInteger(area)) areaIdx = area;
     else {
       const p = DKCore.progress(ITEMS, cur.answers);
       const firstOpen = p.open[0];
       areaIdx = firstOpen ? ITEMS.areas.findIndex((a) => a.id === SUBS.find((s) => s.id === firstOpen).areaId) : 0;
     }
-    setZyklen(cur.zyklen);
-    Object.keys(CONTEXT_OPTIONS).forEach((k) => { $(`#ctx2-${k}`).value = (cur.context && cur.context[k]) || ''; });
+    FREE.forEach((k) => { $(`#ctx2-${k}`).value = (cur.context && cur.context[k]) || ''; });
     ctxSummary();
+    fassungState();
     setSaveState(cur.updated_at ? 'Zuletzt gespeichert am ' + date(cur.updated_at) : '');
     show('v-survey');
     renderSurvey();
   }
   function ctxSummary() {
-    const vals = Object.values(cur.context || {}).filter(Boolean);
+    const vals = FREE.map((k) => (cur.context || {})[k]).filter(Boolean);
     $('#ctx-summary').textContent = vals.length ? '· ' + vals.join(', ') : '· keine Angaben';
   }
-  Object.keys(CONTEXT_OPTIONS).forEach((k) => $(`#ctx2-${k}`).addEventListener('change', () => {
-    cur.context = readCtx('ctx2'); ctxSummary(); scheduleSave();
+  FREE.forEach((k) => $(`#ctx2-${k}`).addEventListener('change', () => {
+    cur.context = { ...(cur.context || {}), ...readFree('ctx2') }; ctxSummary(); scheduleSave();
   }));
+  // Zyklusangabe im Fragebogen: gesperrt ab der ersten Antwort, Änderung nur über «neu beginnen»
+  const zyklusText = (ctx) => (ctx && ctx.zyklus === 'Zyklusübergreifend' && ctx.hauptzyklus
+    ? 'Zyklusübergreifend, hauptsächlich ' + ctx.hauptzyklus : (ctx && ctx.zyklus) || '');
+  function fassungState() {
+    const el = $('#fassung-state');
+    const txt = zyklusText(cur.context);
+    el.innerHTML = txt ? `Aussagen für ${esc(txt)}` + (zyklusFixed() ? '' : ` · <button type="button" class="link-btn" id="btn-zyklus-change">${answeredCount(cur) ? 'Zyklus ändern (neu beginnen)' : 'Zyklus ändern'}</button>`) : '';
+    const b = $('#btn-zyklus-change');
+    if (b) b.addEventListener('click', () => showZyklus(true));
+  }
+
+  /* Zyklus angeben bzw. ändern. Mit Antworten: «neu beginnen» (Kompetenzantworten werden gelöscht,
+   * eigene Fragen der Schule bleiben; auch nach dem Abschliessen, solange die Erhebung offen ist). */
+  function showZyklus(fromSurvey) {
+    const n = answeredCount(cur);
+    const ctx = cur.context || {};
+    $('#zv-zyklus').value = zyklen.includes(ctx.zyklus) ? ctx.zyklus : '';
+    $('#zv-hauptzyklus').value = zyklen.includes(ctx.hauptzyklus) ? ctx.hauptzyklus : '';
+    syncHaupt('zv');
+    zyklusError('zv', '');
+    $('#h-zyklus').textContent = n ? 'Zyklus ändern' : (ctx.zyklus ? 'Zyklus bestätigen' : 'Zyklus angeben');
+    $('#zv-restart').hidden = !n;
+    $('#zv-restart-text').textContent = `Sie haben bereits ${n === 1 ? 'eine Kompetenzfrage' : n + ' Kompetenzfragen'} beantwortet. Wenn Sie den Zyklus ändern, werden diese Antworten gelöscht, weil die Aussagen je nach Zyklus anders lauten. Antworten auf die Fragen der Schule bleiben erhalten.` +
+      (cur.status === 'submitted' ? ' Ihre Teilnahme ist bereits abgeschlossen. Sie zählt erst wieder, wenn Sie den Fragebogen erneut abschliessen.' : '');
+    $('#btn-zyklus-ok').textContent = n ? 'Antworten löschen und neu beginnen' : 'Weiter zu den Fragen';
+    $('#btn-zyklus-cancel').hidden = !fromSurvey;
+    show('v-zyklus');
+    setHash('zyklus');
+    $('#h-zyklus').focus({ preventScroll: true });
+  }
+  $('#btn-zyklus-cancel').addEventListener('click', () => { startSurvey(areaIdx); });
+  $('#form-zyklus').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const z = readZyklus('zv');
+    if (!z) return;
+    const ctx = { ...(cur.context || {}) };
+    delete ctx.zyklus; delete ctx.hauptzyklus;
+    const restart = answeredCount(cur) > 0;
+    const same = (cur.context || {}).zyklus === z.zyklus && (cur.context || {}).hauptzyklus === z.hauptzyklus;
+    try {
+      if (restart && same) { zyklusConfirmed = cur.id; return startSurvey(areaIdx); }
+      await flush();
+      if (restart) await api('POST', 'me/responses/' + cur.id + '/restart');
+      await api('PUT', 'me/responses/' + cur.id, { answers: {}, context: { ...ctx, ...z }, custom_answers: cur.custom_answers || {} });
+      await loadMe();
+      cur = me.responses.find((x) => x.id === cur.id);
+      zyklusConfirmed = cur.id;
+      startSurvey(0);
+    } catch (err) { zyklusError('zv', err.message); }
+  });
 
   /* Schulblock: eigene Fragen der Schulleitung als zusätzlicher Schritt */
   const SCALE = ['Trifft nicht zu', 'Trifft eher nicht zu', 'Trifft eher zu', 'Trifft voll zu'];
@@ -409,7 +501,7 @@
     if (areaIdx >= steps()) areaIdx = steps() - 1;
     if (areaIdx === ITEMS.areas.length) renderCustom();
     else {
-      const a = ITEMS.areas[areaIdx];
+      const a = itemsOf(cur).areas[areaIdx];
       $('#area-eyebrow').textContent = `Bereich ${areaIdx + 1} von ${ITEMS.areas.length}`;
       $('#h-area').textContent = a.title;
       $('#area-desc').textContent = a.description;
@@ -429,6 +521,7 @@
         cur.answers[r.name.slice(2)] = +r.value;
         scheduleSave();
         renderAreaNav();
+        if (first) fassungState(); // ab der ersten Antwort: Ändern nur noch über «neu beginnen»
         $('#open-hint').textContent = '';
       }));
     }
@@ -483,7 +576,10 @@
     UI.levelsStrip($('#result-levels'));
     $('#btn-toggle-all').textContent = 'Alle öffnen';
     const ctx = r.context || {};
-    $('#result-chips').innerHTML = Object.values(ctx).filter(Boolean).map((c) => `<span class="chip">${esc(c)}</span>`).join('') || '<span class="small muted">Keine Angaben zum Arbeitsumfeld</span>';
+    const RI = itemsOf(r);
+    const chips = [zyklusText(ctx), ctx.funktion, ctx.erfahrung].filter(Boolean);
+    if (RI.fassung === DKCore.Z1) chips.push('Aussagen: Fassung Zyklus 1');
+    $('#result-chips').innerHTML = chips.map((c) => `<span class="chip">${esc(c)}</span>`).join('') || '<span class="small muted">Keine Angaben zum Arbeitsumfeld</span>';
     $('#history').innerHTML = `<button class="btn secondary" type="button" id="btn-all">Alle meine Teilnahmen${me.responses.length > 1 ? ' (' + me.responses.length + ')' : ''}</button>`;
     $('#btn-all').addEventListener('click', () => renderHome());
 
@@ -491,7 +587,8 @@
     const note = $('#result-note');
     note.hidden = r.status === 'submitted' && !prev;
     if (r.status !== 'submitted') note.innerHTML = `<b>Diese Selbsteinschätzung ist noch nicht abgeschlossen</b> (${p.done} von ${p.total} Fragen). Erst abgeschlossene Teilnahmen fliessen in die Schulauswertung ein.`;
-    else if (prev) note.innerHTML = `Zum Vergleich ist die frühere Teilnahme <b>${esc(prev.campaign_title)}</b> gestrichelt dargestellt.`;
+    else if (prev) note.innerHTML = `Zum Vergleich ist die frühere Teilnahme <b>${esc(prev.campaign_title)}</b> gestrichelt dargestellt.` +
+      (itemsOf(prev).fassung !== RI.fassung ? ` Die beiden Teilnahmen beruhen auf unterschiedlichen Fassungen der Aussagen (${esc(itemsOf(prev).fassungLabel)} bzw. ${esc(RI.fassungLabel)}). Die Stufen sind gleich aufgebaut, die Aussagen aber nicht überall gleich formuliert.` : '');
     note.className = 'no-print box ' + (r.status !== 'submitted' ? 'box--warning' : 'box--info');
 
     const scores = DKCore.areaScores(ITEMS, answers);
@@ -502,7 +599,7 @@
     $('#legend').innerHTML = (prev ? `<span><i style="background:#E2001A"></i>${esc(r.campaign_title)}</span><span><i style="background:#6E6E6E"></i>${esc(prev.campaign_title)}</span>` : '') +
       '<span>Pro Bereich der Mittelwert der gewählten Stufen, von I Einsteigen (1) bis VI Weitergeben (6). Darunter die gerundete Stufe. «Keine Gelegenheit» zählt nicht.</span>';
 
-    const sg = DKCore.strengthsAndGaps(ITEMS, answers, 3);
+    const sg = DKCore.strengthsAndGaps(RI, answers, 3);
     $('#list-strengths').innerHTML = sg.strengths.map((x) => `<li class="focus-item">${badge(x.v)}<span><b>${x.s.id}</b> ${esc(x.s.title)}</span></li>`).join('') || '<li class="muted small">Noch keine Angaben.</li>';
     $('#list-gaps').innerHTML = sg.gaps.map((x) => `<li class="focus-item">${badge(x.v)}<span><b>${x.s.id}</b> ${esc(x.s.title)}</span>
       <span class="next">Nächste Stufe ${LV[x.v].roman}: ${esc(x.s.levels[x.v].text)}</span>${pdLine(x.s, x.v)}</li>`).join('') || '<li class="muted small">Keine offenen Entwicklungsfelder.</li>';
@@ -513,7 +610,7 @@
     $('#noopp-wrap').hidden = sg.noOpp.length === 0;
     $('#list-noopp').innerHTML = sg.noOpp.map((s) => `<li><b>${s.id}</b> ${esc(s.title)}</li>`).join('');
 
-    $('#result-areas').innerHTML = ITEMS.areas.map((a, i) => {
+    $('#result-areas').innerHTML = RI.areas.map((a, i) => {
       const sc = scores[i];
       let delta = '';
       if (prevScores && sc.mean !== null && prevScores[i].mean !== null) {
@@ -566,7 +663,7 @@
   });
   $('#btn-save').addEventListener('click', () => {
     const r = viewing;
-    const rec = { format: DKCore.FORMAT, formatVersion: 1, instrumentVersion: ITEMS.version, id: r.id, created: r.created_at, updated: r.updated_at, campaign: r.campaign_title, context: r.context, answers: r.answers, custom: blockOf(r) ? { block: r.custom_block, answers: r.custom_answers } : undefined };
+    const rec = { format: DKCore.FORMAT, formatVersion: 1, instrumentVersion: itemsOf(r).version, fassung: itemsOf(r).fassung, id: r.id, created: r.created_at, updated: r.updated_at, campaign: r.campaign_title, context: r.context, answers: r.answers, custom: blockOf(r) ? { block: r.custom_block, answers: r.custom_answers } : undefined };
     download(`Kompetenzprofil_SZ_${today()}.json`, JSON.stringify(rec, null, 1), 'application/json');
   });
 

@@ -34,7 +34,7 @@ Claude-Session: <aktuelle Session-URL>
 ## Befehle
 
 ```bash
-npm test                      # 153 Prüfungen, müssen alle grün sein
+npm test                      # 185 Prüfungen, müssen alle grün sein
 python3 build.py              # erzeugt dist/, public/assets/core.js, items.js, lib/items.json
 python3 data/excel_to_json.py # Excel-Masterdatei -> data/items.json (danach build.py)
 python3 docs/build_handout.py # Handout für Rektorate als PDF
@@ -53,7 +53,7 @@ sonst laufen Offline- und Serverversion auseinander.
 - `public/assets/` — Oberfläche: `leitung.js` (Adminbereich Schule), `wizard.js` (Assistent),
   `analysis.js` + `charts.js` (Auswertung), `teilnahme.js` (Lehrpersonen), `admin.js` (AVS).
 - `data/items_master.xlsx` — einzige Quelle der Fragen. Texte nur in den Kapitelreitern
-  ändern, Spalte E (Kurzfassung, Fettdruck wird übernommen).
+  ändern, Spalte E (Kurzfassung, Fettdruck wird übernommen), Spalte F (Fassung Zyklus 1, leer = wie E).
 - `docs/handout-rektorate.html` — Quelle des Handouts, zwei bis drei Seiten.
 
 Keine Fremdbibliotheken im Frontend. Die Inhaltssicherheitsregel erlaubt nur eigene Skripte

@@ -571,6 +571,14 @@ details.past .stack { gap: 16px; }
 .ctx-fields legend { margin-bottom: 8px; }
 .ctx-row { display: flex; flex-wrap: wrap; gap: 12px 16px; }
 .ctx-row .field { flex: 1 1 200px; }
+/* Zyklus: Pflichtangabe mit Hinweis, Anzeige im Fragebogen (Fassung Zyklus 1, Entscheid 01.12.2026) */
+.zyklus-hint { margin: 0; max-width: 68ch; }
+/* Zyklus und Folgefrage untereinander: die Bezeichnungen sind lang und würden nebeneinander abgeschnitten */
+.ctx-row.zyklus-fields .field { flex: 0 0 auto; width: 100%; max-width: 460px; }
+.ctx-row.zyklus-fields { flex-direction: column; }
+.fassung-state { margin: 0 0 12px; }
+.link-btn { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
+.link-btn:hover { color: var(--red-dark); }
 .btn-start { font-size: 1.1rem; padding: 14px 28px; }
 .code-entry { border-top: 1px solid var(--line); padding-top: 14px; }
 .code-entry > summary { cursor: pointer; font-weight: 700; }
