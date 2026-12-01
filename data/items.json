@@ -260,7 +260,7 @@
        "label": "Entdecken",
        "itemId": "1.4-II",
        "text": "Ich suche gelegentlich online nach didaktischen und fachlichen Informationen für meinen Unterricht.",
-       "rich": "Ich suche gelegentlich online nach **didaktischen und fachlichen Informationen für** **meinen Unterricht**.",
+       "rich": "Ich suche gelegentlich online nach **didaktischen und fachlichen Informationen für meinen Unterricht.**",
        "original": "Ich suche nach Wegen, mit Hilfe des Internets mein fachspezifisches oder pädagogisches Wissen zu aktualisieren. (z.B. Onlineportale, Edu-Blogs, Themenseiten des ISB)"
       },
       {
@@ -887,7 +887,7 @@
        "label": "Anwenden",
        "itemId": "4.2-III",
        "text": "Ich nutze regelmässig digitale Tools, um anhand der Nutzungsdaten die Beteiligung und den Lernfortschritt der Lernenden einzuschätzen und um rasches Feedback geben zu können.",
-       "rich": "Ich nutze regelmässig digitale Tools, um **anhand der** **Nutzungsdaten die Beteiligung und den Lernfortschritt der Lernenden einzuschätzen** und um rasches Feedback geben zu können.",
+       "rich": "Ich nutze regelmässig digitale Tools, um **anhand der Nutzungsdaten die Beteiligung und den Lernfortschritt der Lernenden einzuschätzen und um rasches Feedback geben zu können.**",
        "original": "Ich nutze regelmässig digitale Tools und die Nutzungsdaten der Lernenden, um die Beteiligung und Effektivität der Lernprozesse zu beurteilen und zeitnah Feedback zum Lernverhalten geben zu können (z. B. Online-Umfragen, Formulare, Umfragen, Tabellenkalkulationen)."
       },
       {
@@ -1018,7 +1018,7 @@
        "label": "Entdecken",
        "itemId": "5.1-II",
        "text": "Ich achte beim Einsatz digitaler Technologien auf gleichberechtigten Zugang und besondere Bedürfnisse der Lernenden.",
-       "rich": "Ich achte beim Einsatz digitaler Technologien auf **gleichberechtigten** **Zugang und besondere Bedürfnisse** der Lernenden.",
+       "rich": "Ich achte beim Einsatz digitaler Technologien auf **gleichberechtigten Zugang und besondere Bedürfnisse der Lernenden.**",
        "original": "Ich versuche digitale Technologien so einzusetzen, dass ein gleichberechtigter Bildungszugang möglich ist. Dabei berücksichtige ich elementar den Kontext und die Bedürfnisse der Lernenden (z. B. Bereitstellung von Geräten, Zugang zur Infrastruktur, familiärer Kontext, besondere Lernbedürfnisse)."
       },
       {
@@ -1141,7 +1141,7 @@
        "label": "Einsteigen",
        "itemId": "5.3-I",
        "text": "Ich nutze digitale Technologien für aktivierende Lernformen nur selten.",
-       "rich": "Ich **nutze** **digitale Technologien für aktivierende Lernformen** nur selten.",
+       "rich": "Ich **nutze digitale Technologien für aktivierende Lernformen nur selten.**",
        "original": "Ich nutze nur selten digitale Technologien, für motivierende und schüleraktivierende Lernformen. (z. B. Lernspiele, interaktive Aktivitäten)."
       },
       {
