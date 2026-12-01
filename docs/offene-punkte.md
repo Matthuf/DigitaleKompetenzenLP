@@ -164,7 +164,9 @@ Insgesamt 153 automatisierte Tests.
 
 - [x] **Kurzfassung und Einleitungen** in den Fragebogen übernommen (30.9.)
 - [x] **Kurzfassung gegenlesen** im Team (Excel, Kapitelreiter Spalte E), danach neu einlesen (30.11.; Einleitungen im Format «Beispiele für …:» beibehalten)
-- [x] **Entwurf Fassung Zyklus 1** in der Excel, Kapitelreiter Spalte F (1.12.): 91 Aussagen (15 Teilbereiche vollständig, dazu 2.3-III) und 17 Einleitungen; leere Zelle = wie Spalte E. Regeln im Blatt «Info». Noch nicht im Tool.
+- [x] **Entwurf Fassung Zyklus 1** in der Excel, Kapitelreiter Spalte F (1.12.); leere Zelle = wie Spalte E. Regeln im Blatt «Info». Noch nicht im Tool.
+- [x] **Fassung Zyklus 1 überarbeitet** (1.12., Durchgang mit Matt): 86 eigene Aussagen und 17 Einleitungen. Festgelegt: Spalte E bleibt unverändert (vom Team bestätigt), Anpassungen nur in Spalte F; Begriff in F: Bereiche 2–5 «digitale Technologien», Bereich 6 «digitale Medien», «Medienbildung» statt «Medienerziehung»; Stufe III mit «gezielt» statt «regelmässig»; Stufe VI gleich stark wie Spalte E (wo gleich: Zelle leer); keine Eltern in 4.3 und 6.5 (Beispiele in den Einleitungen bleiben).
+- [ ] **Spalte E, Änderungen vom 1.12.** (1.4-II, 4.2-III, 5.1-II, 5.3-I) noch nicht eingelesen. Drei davon mit fehlendem Leerzeichen («fürmeinen», «derNutzungsdaten», «gleichberechtigtenZugang»); vor dem Einlesen korrigieren.
 - [ ] **Fassung Zyklus 1 gegenlesen** im Team und mit Lehrpersonen aus Kindergarten und Unterstufe
 - [ ] **Begriff in Zyklus 1:** Entwurf verwendet «Kinder»; Teilbereiche ohne eigene Fassung (z. B. 1.1, 5.1) sagen weiterhin «Lernende». Angleichen?
 - [ ] **fobizz:** prüfen, ob es Angebote für Kindergarten und Unterstufe gibt; sonst laufen Empfehlungen für Zyklus 1 ins Leere
