@@ -38,19 +38,28 @@ for ws in wb.worksheets:
     area = {"id": aid, "title": ws['A1'].value.split('. ',1)[1].strip(), "short": SHORT[aid], "description": DESC[aid], "subareas": []}
     cur = None
     # Spalte D: Originaltext (ALP Dillingen), Spalte E: Kurzfassung SZ (fett = das Konkrete der Stufe);
-    # in der Kopfzeile eines Teilbereichs enthält Spalte E die Einleitung («Beispiele: …» / «Worum es geht: …»)
+    # in der Kopfzeile eines Teilbereichs enthält Spalte E die Einleitung («Beispiele: …» / «Worum es geht: …»).
+    # Spalte F: Fassung Zyklus 1 (Aussage bzw. Einleitung); leere Zelle = gleicher Text wie Spalte E.
+    # Nur abweichende Texte werden als «z1» gespeichert; Spalte E bleibt im Ergebnis unverändert.
     for row in ws.iter_rows(min_row=4, values_only=True):
-        a, b, c, d, e = (row + (None,)*5)[:5]
+        a, b, c, d, e, f = (row + (None,)*6)[:6]
         if a and b is None and re.match(r'^\d\.\d ', str(a)):
             sid, title = str(a).split(' ', 1)
             cur = {"id": sid, "title": title.strip(), "ki": False, "intro": ss(rich(e).replace('**', '')), "levels": []}
+            intro_z1 = ss(rich(f).replace('**', ''))
+            if intro_z1 and intro_z1 != cur["intro"]: cur["introZ1"] = intro_z1
             area["subareas"].append(cur)
         elif a and b and d:
             short = ss(rich(e))
             assert short, f"Kurzfassung fehlt bei {a}"
             assert short.count('**') % 2 == 0, f"Fettdruck unvollständig bei {a}"
-            cur["levels"].append({"level": len(cur["levels"])+1, "roman": b, "label": c, "itemId": a,
-                                  "text": short.replace('**', ''), "rich": short, "original": ss(str(d).strip())})
+            lv = {"level": len(cur["levels"])+1, "roman": b, "label": c, "itemId": a,
+                  "text": short.replace('**', ''), "rich": short, "original": ss(str(d).strip())}
+            z1 = ss(rich(f))
+            if z1 and z1 != short:
+                assert z1.count('**') % 2 == 0, f"Fettdruck unvollständig bei {a} (Zyklus 1)"
+                lv["z1"] = {"text": z1.replace('**', ''), "rich": z1}
+            cur["levels"].append(lv)
     for s in area["subareas"]:
         assert len(s["levels"]) == 6, s["id"]
     areas.append(area)
@@ -67,10 +76,17 @@ if 'Weiterbildung' in wb.sheetnames:
         for th in (prim, sec):
             assert not th or not themes or th in themes, f"Unbekannter Themenbereich bei {sid}: {th}"
         subs[str(sid)]["pd"] = {"primary": prim or None, "secondary": sec or None}
-out = {"instrument": "Digitale Kompetenzen Lehrpersonen Kanton Schwyz", "version": "SZ-2026.1-entwurf",
-       "source": "DigCompEdu Bavaria, ALP Dillingen (Itemtexte ausgelesen am 28.09.2026); Kurzfassung Kanton Schwyz (Entwurf 30.11.2026)",
+# Fassungen: gleiche Struktur und Item-IDs, nur die Texte unterscheiden sich (Entscheid 01.12.2026).
+# Jede Fassung hat eine eigene Instrumentversion; sie wird pro Teilnahme gespeichert.
+FASSUNGEN = {"standard": {"label": "Zyklus 2 und 3", "version": "SZ-2026.1-entwurf"},
+             "z1": {"label": "Zyklus 1", "version": "SZ-2026.1-Z1-entwurf"}}
+out = {"instrument": "Digitale Kompetenzen Lehrpersonen Kanton Schwyz", "version": FASSUNGEN["standard"]["version"],
+       "fassungen": FASSUNGEN,
+       "source": "DigCompEdu Bavaria, ALP Dillingen (Itemtexte ausgelesen am 28.09.2026); Kurzfassung Kanton Schwyz (Entwurf 30.11.2026); Fassung Zyklus 1 (Entwurf 01.12.2026)",
        "levels": [{"level": i+1, "roman": r, "label": l} for i, (r, l) in enumerate(LEVELS)],
        "areas": areas,
        "pd": {"provider": "fobizz", "lead": PD_LEAD, "themes": themes}}
 json.dump(out, open('data/items.json', 'w'), ensure_ascii=False, indent=1)
-print(len(areas), sum(len(a['subareas']) for a in areas))
+subs_all = [s for a in areas for s in a["subareas"]]
+print(len(areas), len(subs_all), 'Zyklus 1:', sum('z1' in l for s in subs_all for l in s["levels"]), 'Aussagen,',
+      sum('introZ1' in s for s in subs_all), 'Einleitungen')

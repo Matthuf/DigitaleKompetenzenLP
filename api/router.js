@@ -103,6 +103,21 @@ function cleanContext(c, zyklen) {
   const z = Array.isArray(zyklen) && zyklen.length ? zyklen : DEFAULT_ZYKLEN.primar;
   if (z.length === 1) out.zyklus = z[0];
   else if (c && zyklusChoices(z).includes(c.zyklus)) out.zyklus = c.zyklus;
+  // Zyklusübergreifend: Hauptzyklus (nur Zyklen des Schulhauses) bestimmt die Fassung der Aussagen
+  if (out.zyklus === 'Zyklusübergreifend' && c && z.includes(c.hauptzyklus)) out.hauptzyklus = c.hauptzyklus;
+  return out;
+}
+// Fassung und Instrumentversion zu bereinigten Kontextangaben
+const fassungOf = (ctx) => DKCore.fassungFor(ctx);
+const versionOf = (f) => ((ITEMS.fassungen && ITEMS.fassungen[f]) || { version: ITEMS.version }).version;
+// Gesperrt ab der ersten gespeicherten Kompetenzantwort (Entscheid 01.12.2026): Zyklus und Hauptzyklus
+// bestimmen die Fassung und lassen sich danach nur über «neu beginnen» ändern.
+const hasAnswers = (a) => !!a && Object.keys(a).length > 0;
+function lockZyklus(ctx, stored) {
+  const out = { ...ctx };
+  delete out.zyklus; delete out.hauptzyklus;
+  if (stored && stored.zyklus) out.zyklus = stored.zyklus;
+  if (stored && stored.hauptzyklus) out.hauptzyklus = stored.hauptzyklus;
   return out;
 }
 const parseKind = (k) => (KINDS.includes(k) ? k : 'primar');
@@ -143,7 +158,7 @@ async function participantTraeger(p) {
   return r && r.traeger_id;
 }
 async function myResponses(pid) {
-  return q(`select r.id, r.campaign_id, r.status, r.context, r.answers, r.custom_answers, r.created_at, r.updated_at, r.submitted_at,
+  return q(`select r.id, r.campaign_id, r.status, r.context, r.answers, r.custom_answers, r.fassung, r.instrument_version, r.created_at, r.updated_at, r.submitted_at,
                    c.title as campaign_title, c.status as campaign_status, l.token as campaign_token, c.custom_block,
                    to_char(c.due_date, 'YYYY-MM-DD') as due_date,
                    t.kind as traeger_kind, s.name as school_name, s.zyklen as school_zyklen
@@ -161,8 +176,10 @@ async function ensureResponse(p, campaign, context) {
     // Kontextangaben aus der letzten Teilnahme übernehmen
     const prev = await one(`select context from responses where participant_id = $1 order by created_at desc limit 1`, [p.pid]);
     r = { id: newId() };
-    await q(`insert into responses (id, participant_id, campaign_id, instrument_version, context, school_id, link_id) values ($1,$2,$3,$4,$5,$6,$7)`,
-      [r.id, p.pid, campaign.id, ITEMS.version, JSON.stringify(cleanContext(context || (prev && prev.context) || {}, campaign.zyklen)), campaign.school_id, campaign.link_id]);
+    const ctx = cleanContext(context || (prev && prev.context) || {}, campaign.zyklen);
+    const f = fassungOf(ctx);
+    await q(`insert into responses (id, participant_id, campaign_id, instrument_version, fassung, context, school_id, link_id) values ($1,$2,$3,$4,$5,$6,$7,$8)`,
+      [r.id, p.pid, campaign.id, versionOf(f || DKCore.STANDARD), f, JSON.stringify(ctx), campaign.school_id, campaign.link_id]);
   }
   return r.id;
 }
@@ -181,6 +198,11 @@ function compareGroups(recs, keyFn, labelFn = (k) => k, sortFn = (a, b) => a.loc
   });
 }
 const zyk = (r) => (r.context && r.context.zyklus) || '';
+// Anzahl Teilnahmen pro Fassung, nur wenn beide vorkommen (Hinweis in der Auswertung); sonst null
+function fassungCounts(recs) {
+  const z1 = recs.filter((r) => r.fassung === DKCore.Z1).length;
+  return z1 && z1 < recs.length ? { z1, standard: recs.length - z1 } : null;
+}
 // Filterauswahl (z. B. Zyklus, Schule): nur anbieten, wenn jede Gruppe inkl. «ohne Angabe» die Mindestgrösse erreicht.
 // Sonst liesse sich eine kleine Gruppe als Differenz zwischen Gesamtwert und den übrigen Gruppen berechnen.
 function filterOptions(recs, keyFn) {
@@ -263,22 +285,46 @@ on('POST', 'me/responses', async ({ req, body }) => {
 
 on('PUT', 'me/responses/:id', async ({ req, params, body }) => {
   const p = participant(req);
-  const r = await one(`select r.id, c.status as cstatus, c.custom_block, t.kind, s.zyklen from responses r join campaigns c on c.id = r.campaign_id
+  const r = await one(`select r.id, r.answers as stored, r.context as stored_context, r.fassung, c.status as cstatus, c.custom_block, t.kind, s.zyklen
+                         from responses r join campaigns c on c.id = r.campaign_id
                          left join traeger t on t.id = c.traeger_id left join schools s on s.id = r.school_id where r.id = $1 and r.participant_id = $2`, [params.id, p.pid]);
   if (!r) fail(404, 'Teilnahme nicht gefunden.');
   if (r.cstatus !== 'open') fail(409, 'Die Erhebung ist abgeschlossen. Antworten lassen sich nicht mehr ändern.');
   const answers = cleanAnswers(body.answers);
   const custom = cleanCustomAnswers(r.custom_block, body.custom_answers);
-  await q(`update responses set answers = $1, context = $2, custom_answers = $3, updated_at = now() where id = $4`,
-    [JSON.stringify(answers), JSON.stringify(cleanContext(body.context, schoolZyklen(r.zyklen, r.kind))), JSON.stringify(custom), r.id]);
-  return { ok: true, saved: new Date().toISOString() };
+  let context = cleanContext(body.context, schoolZyklen(r.zyklen, r.kind));
+  let fassung;
+  if (hasAnswers(r.stored) && r.fassung) {
+    // Gesperrt: Zyklus und Fassung bleiben, Funktion und Berufserfahrung lassen sich ändern
+    context = lockZyklus(context, r.stored_context);
+    fassung = r.fassung;
+  } else {
+    fassung = fassungOf(context);
+    if (hasAnswers(answers) && !fassung) fail(422, 'Bitte zuerst den Zyklus angeben. Er bestimmt, welche Aussagen Sie sehen.');
+  }
+  await q(`update responses set answers = $1, context = $2, custom_answers = $3, fassung = $4, instrument_version = $5, updated_at = now() where id = $6`,
+    [JSON.stringify(answers), JSON.stringify(context), JSON.stringify(custom), fassung, versionOf(fassung || DKCore.STANDARD), r.id]);
+  return { ok: true, saved: new Date().toISOString(), fassung, context };
+});
+
+// «Neu beginnen»: Kompetenzantworten verwerfen, damit der Zyklus wieder wählbar ist. Antworten auf die
+// eigenen Fragen der Schule bleiben (sie hängen nicht an der Fassung). Auch nach dem Abschliessen,
+// solange die Erhebung offen ist; die Teilnahme zählt dann erst wieder, wenn sie erneut abgeschlossen ist.
+on('POST', 'me/responses/:id/restart', async ({ req, params }) => {
+  const p = participant(req);
+  const r = await one(`select r.id, c.status as cstatus from responses r join campaigns c on c.id = r.campaign_id where r.id = $1 and r.participant_id = $2`, [params.id, p.pid]);
+  if (!r) fail(404, 'Teilnahme nicht gefunden.');
+  if (r.cstatus !== 'open') fail(409, 'Die Erhebung ist abgeschlossen.');
+  await q(`update responses set answers = '{}'::jsonb, status = 'draft', submitted_at = null, updated_at = now() where id = $1`, [r.id]);
+  return { ok: true };
 });
 
 on('POST', 'me/responses/:id/submit', async ({ req, params }) => {
   const p = participant(req);
-  const r = await one(`select r.id, r.answers, c.status as cstatus from responses r join campaigns c on c.id = r.campaign_id where r.id = $1 and r.participant_id = $2`, [params.id, p.pid]);
+  const r = await one(`select r.id, r.answers, r.fassung, c.status as cstatus from responses r join campaigns c on c.id = r.campaign_id where r.id = $1 and r.participant_id = $2`, [params.id, p.pid]);
   if (!r) fail(404, 'Teilnahme nicht gefunden.');
   if (r.cstatus !== 'open') fail(409, 'Die Erhebung ist abgeschlossen.');
+  if (!r.fassung) fail(422, 'Bitte zuerst den Zyklus angeben.');
   const prog = DKCore.progress(ITEMS, r.answers);
   if (prog.open.length) fail(422, `Noch offen: ${prog.open.join(', ')}. Bitte alle Fragen beantworten.`);
   await q(`update responses set status = 'submitted', submitted_at = coalesce(submitted_at, now()), updated_at = now() where id = $1`, [r.id]);
@@ -541,7 +587,7 @@ on('GET', 'leitung/aggregate', async ({ req, query }) => {
   const school = u.role === 'leitung' ? u.sid : String(query.school || '');
   const zyklus = String(query.zyklus || '');
   // Schulleitung: nur Antworten der eigenen Schule werden überhaupt geladen
-  const allRows = await q(`select r.school_id, r.context, r.answers, r.custom_answers from responses r
+  const allRows = await q(`select r.school_id, r.context, r.answers, r.custom_answers, r.fassung from responses r
                          where r.campaign_id = any($1) and r.status = 'submitted' ${u.role === 'leitung' ? 'and r.school_id = $2' : ''}`, u.role === 'leitung' ? [ids, u.sid] : [ids]);
   const rows = school ? allRows.filter((r) => r.school_id === school) : allRows;
   // Alle Links der Auswahl: Namen und «mehrere Schulen» hängen nicht vom Schulfilter ab (sonst verschwindet der Filter nach dem Filtern)
@@ -570,7 +616,7 @@ on('GET', 'leitung/aggregate', async ({ req, query }) => {
     zyklen: zyklus ? null : compareGroups(recs, zyk),
     schulen: u.role === 'traeger' && !school ? compareGroups(recs, (r) => r.school_id, (k) => names[k] || '–', (a, b) => (names[a] || '').localeCompare(names[b] || '')) : null,
   };
-  return { ...base, n: recs.length, tooFew: false, agg, custom, groups };
+  return { ...base, n: recs.length, tooFew: false, agg, custom, groups, fassungen: fassungCounts(recs) };
 });
 
 /* ---------- Einladungen und Passwort-Links ----------
@@ -1003,7 +1049,7 @@ on('GET', 'admin/aggregate', async ({ req, query }) => {
   // Nur pro Runde: Vergleiche zwischen überlappenden Auswahlen könnten sonst kleine Gruppen offenlegen
   if (!round) fail(400, 'Bitte eine Erhebung wählen.');
   const zyklus = String(query.zyklus || '');
-  const rows = await q(`select distinct on (r.participant_id) r.context, r.answers, r.school_id, c.traeger_id
+  const rows = await q(`select distinct on (r.participant_id) r.context, r.answers, r.fassung, r.school_id, c.traeger_id
                           from responses r join campaigns c on c.id = r.campaign_id
                          where r.status = 'submitted' and c.round_id = $1
                          order by r.participant_id, r.submitted_at desc`, [round]);
@@ -1027,7 +1073,7 @@ on('GET', 'admin/aggregate', async ({ req, query }) => {
     erfahrung: safeGroups(ctx('erfahrung'), (k) => k, (a, b) => ERFAHRUNG_ORDER.indexOf(a) - ERFAHRUNG_ORDER.indexOf(b)),
     funktion: safeGroups(ctx('funktion')),
   };
-  return { ...base, n: recs.length, tooFew: false, agg, groups };
+  return { ...base, n: recs.length, tooFew: false, agg, groups, fassungen: fassungCounts(recs) };
 });
 
 /* AVS: Protokoll der letzten Aktionen */

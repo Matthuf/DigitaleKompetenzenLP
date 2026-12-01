@@ -9,6 +9,37 @@ const DKCore = (function () {
 
   const mean = (arr) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null);
 
+  /* Fassungen der Aussagen (Entscheid 01.12.2026): gleiche Struktur und Item-IDs, nur die Texte
+   * unterscheiden sich. Zyklus 1 → Fassung «z1», Zyklus 2 und 3 → «standard». Zyklusübergreifend:
+   * der Hauptzyklus entscheidet. Ohne gültige Angabe: null (Fragebogen kann nicht beginnen). */
+  const STANDARD = 'standard', Z1 = 'z1';
+  function fassungFor(context) {
+    const c = context || {};
+    const z = c.zyklus === 'Zyklusübergreifend' ? c.hauptzyklus : c.zyklus;
+    if (z === 'Zyklus 1') return Z1;
+    if (z === 'Zyklus 2' || z === 'Zyklus 3') return STANDARD;
+    return null;
+  }
+  /* Fragensatz einer Fassung: Kopie der Items mit den Texten dieser Fassung (leer = Text der heutigen
+   * Fassung). Unbekannte oder fehlende Fassung = heutige Fassung (ältere Teilnahmen und Dateien). */
+  const cache = new Map();
+  function forFassung(items, fassung) {
+    const f = fassung === Z1 ? Z1 : STANDARD;
+    if (!cache.has(items)) cache.set(items, {});
+    const c = cache.get(items);
+    if (c[f]) return c[f];
+    const meta = (items.fassungen && items.fassungen[f]) || { label: '', version: items.version };
+    const out = Object.assign({}, items, { fassung: f, fassungLabel: meta.label, version: meta.version,
+      areas: items.areas.map((a) => Object.assign({}, a, { subareas: a.subareas.map((s) => Object.assign({}, s, {
+        intro: f === Z1 && s.introZ1 ? s.introZ1 : s.intro,
+        levels: s.levels.map((l) => (f === Z1 && l.z1 ? Object.assign({}, l, { text: l.z1.text, rich: l.z1.rich }) : l)),
+      })) })) });
+    c[f] = out;
+    return out;
+  }
+  /* Teilbereiche, deren Aussagen oder Einleitung sich zwischen den Fassungen unterscheiden */
+  function differsZ1(sub) { return !!(sub.introZ1 || sub.levels.some((l) => l.z1)); }
+
   function allSubareas(items) {
     return items.areas.flatMap((a) => a.subareas.map((s) => Object.assign({ areaId: a.id }, s)));
   }
@@ -180,6 +211,6 @@ const DKCore = (function () {
     return { themes, multipliers, noOpp };
   }
 
-  return { NO_OPPORTUNITY, FORMAT, SCALE, mean, allSubareas, areaScores, progress, strengthsAndGaps, validateRecord, aggregate, personGroup, boxStats, needGroups, toCSV, aggregateCustom, pdThemeFor, personalThemes, schoolThemes };
+  return { NO_OPPORTUNITY, FORMAT, STANDARD, Z1, fassungFor, forFassung, differsZ1, SCALE, mean, allSubareas, areaScores, progress, strengthsAndGaps, validateRecord, aggregate, personGroup, boxStats, needGroups, toCSV, aggregateCustom, pdThemeFor, personalThemes, schoolThemes };
 })();
 if (typeof module !== 'undefined') module.exports = DKCore;

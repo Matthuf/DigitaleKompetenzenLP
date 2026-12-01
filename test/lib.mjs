@@ -77,6 +77,9 @@ let seed = 11;
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 export async function teacher(B, token, { shift = 0, context = {}, custom = null } = {}) {
   const t = client(B);
+  // Zyklus ist Pflicht (bestimmt die Fassung); ohne Angabe im Test: Zyklus 2. Schulhäuser mit nur einem
+  // Zyklus setzen ihn serverseitig ohnehin fest.
+  if (!('zyklus' in context)) context = { ...context, zyklus: 'Zyklus 2' };
   const { responseId, code } = await t('POST', 'c/' + token + '/start', { context });
   const answers = {};
   SUBS.forEach((s) => {
