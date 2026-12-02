@@ -185,30 +185,63 @@
   // «als Schulleitung X» bzw. «für alle Schulhäuser von X»
   const alsText = (r) => (/^für /.test(r || '') ? r : 'als ' + (r || ''));
 
+  // Kontakt des AVS in allen Mails und Seiten (2.12.2026)
+  const AVS_MAIL = 'schuleundunterricht.avs@sz.ch';
+  // Einleitung bei Einladungen an Schulleitungen: Vorgabe AVS = kantonal; eigene Erhebung klar vom AVS abgegrenzt
+  function erhebungSatz(c, school, vonRektorat) {
+    if (c && !c.round_id) {
+      return `${school} führt die Erhebung «${c.title}» durch. Es ist eine eigene Erhebung unseres Schulträgers, nicht die kantonale Erhebung des AVS. Die Ergebnisse sieht nur unser Schulträger.`;
+    }
+    const eroeffnet = !c || !vonRektorat ? '' : c.schools > 1 ? ` Ich habe sie für alle Schulhäuser eröffnet, ${school} hat einen eigenen Link.` : ' Ich habe sie eröffnet.';
+    return `${vonRektorat ? 'Unser Schulträger' : school} nimmt an der kantonalen Erhebung «${PRODUKT}» teil.${eroeffnet}`;
+  }
+
+  /* Mails rund um Zugänge (Mailkette, Feedback 2.12.2026): Link immer am Zeilenende (Outlook setzt sonst nach einer
+   * Zeile mit Link in der Mitte einen grossen Abstand), Leerzeile vor Aufzählungen. */
   function inviteMail(o) {
     const link = inviteLink(o.token);
     const du = !!o.du;
     const leader = /^Schulleitung\b/.test(o.roleText || '');
     const rektorat = /^Rektorat\/Hauptschulleitung\b/.test(o.roleText || '');
     const login = `${location.origin}/${o.admin ? 'admin' : 'leitung'}`;
-    const gilt = `(gilt bis ${date(o.expires_at)}, nur einmal)`;
+    const hilfe = `Antworten auf häufige Fragen: ${location.origin}/hilfe`;
+    const einrichten = `Zugang einrichten (gilt bis ${date(o.expires_at)}, nur einmal): ${link}`;
+    const spaeter = du ? `Später meldest du dich hier an: ${login}` : `Später melden Sie sich hier an: ${login}`;
     const persoenlich = du ? 'Der Link ist persönlich. Bitte leite diese E-Mail nicht weiter.' : 'Der Link ist persönlich. Bitte leiten Sie diese E-Mail nicht weiter.';
+    const fragenAvs = `Fragen: ${AVS_MAIL}`;
     const anleitung = `Kurzanleitung (PDF, 3 Seiten): ${location.origin}/kurzanleitung-rektorate.pdf`;
     if (o.reset) {
+      // Mail 6: nur auf Nachfrage verschickt, darum «angefordert»
       const subject = betreff(du ? 'Link für dein neues Passwort' : 'Link für Ihr neues Passwort');
       const body = `${anrede(o)}
 
-${du ? `Über den folgenden Link legst du für den Zugang «${o.username}» ein neues Passwort fest` : `Über den folgenden Link legen Sie für den Zugang «${o.username}» ein neues Passwort fest`}:
-${link}
+${du ? 'Du hast' : 'Sie haben'} einen Link für ein neues Passwort angefordert.
 
-Der Link gilt 24 Stunden (bis ${dateTime(o.expires_at)}) und nur einmal. ${persoenlich}
+Neues Passwort für den Zugang «${o.username}» festlegen (gilt 24 Stunden bis ${dateTime(o.expires_at)}, nur einmal): ${link}
+
+${du ? `Danach meldest du dich wie gewohnt hier an: ${login}` : `Danach melden Sie sich wie gewohnt hier an: ${login}`}
+
+${persoenlich}${du ? ' Bei Fragen melde dich bei mir.' : '\n' + fragenAvs}
 
 ${gruss(o)}`;
       return { link, subject, body };
     }
-    const subject = betreff(`${du ? 'Dein' : 'Ihr'} Zugang ${alsText((o.roleText || '').trim())}`);
+    let subject = betreff(`${du ? 'Dein' : 'Ihr'} Zugang ${alsText((o.roleText || '').trim())}`);
     let body;
-    if (!du && rektorat) {
+    if (o.admin) {
+      // AVS → AVS-Konto (Stellvertretung)
+      subject = betreff('Ihr Zugang zum AVS-Bereich');
+      body = `${anrede(o)}
+
+Sie erhalten einen persönlichen Zugang zum AVS-Bereich der Erhebung «${PRODUKT}». Damit verwalten Sie Schulträger, Zugänge und die Vorgabe AVS und sehen die kantonale Auswertung.
+
+1. ${einrichten}
+2. ${spaeter}
+
+${persoenlich}
+
+${gruss(o)}`;
+    } else if (!du && rektorat) {
       // Mail 1: AVS an Rektorat/Hauptschulleitung (nach dem Infoschreiben des AVS)
       const r = o.round || {};
       body = `${anrede(o)}
@@ -216,51 +249,71 @@ ${gruss(o)}`;
 Wie im Infoschreiben des AVS angekündigt, erhalten Sie hier Ihren Zugang zur Erhebung «${r.title || PRODUKT}».
 
 Ihre Aufgaben, bis ${bisDatum(r.setup_by)}:
-1. Zugang einrichten: ${link} ${gilt}
+
+1. ${einrichten}
 2. Nach der Anmeldung «Jetzt einrichten» wählen: Schulhäuser erfassen, Schulleitungen einladen, Erhebung eröffnen
 3. Den Link für die Lehrpersonen verteilen, entweder selbst oder über die Schulleitungen. Die Lehrpersonen füllen bis ${bisDatum(r.due_by)} aus.
 
 ${anleitung}
-Anmeldung später: ${login}
+${spaeter}
 
 ${persoenlich}
-Fragen: avs@sz.ch
+${fragenAvs}
 
 ${gruss(o)}`;
-    } else if (du && leader) {
-      // Mail 2: Rektorat/Hauptschulleitung an Schulleitung. Mit laufender Erhebung steht der Auftrag gleich drin,
-      // darum erhält eine eingeladene Schulleitung keine zusätzliche Erhebungs-Mail.
-      const c = o.campaign;
-      const school = (o.roleText || '').replace(/^Schulleitung\s*/, '');
-      const teil = !c || c.round_id ? `an der kantonalen Erhebung «${PRODUKT}» teil` : `an der Erhebung «${c.title}» teil`;
+    } else if (!du && leader) {
+      // AVS → Schulleitung, nur auf Anfrage einer Schule
       body = `${anrede(o)}
 
-${school || 'Dein Schulhaus'} nimmt ${teil}. Die Lehrpersonen schätzen sich online selbst ein, ohne Namen und in etwa 20 Minuten. Du siehst danach die zusammengefasste Auswertung deines Schulhauses.
+Auf Wunsch Ihres Schulträgers erhalten Sie einen persönlichen Zugang zur kantonalen Erhebung «${PRODUKT}». Damit verteilen Sie den Link an Ihre Lehrpersonen und sehen Rücklauf und Auswertung Ihres Schulhauses.
 
-${c ? `Deine Aufgaben:
-1. Zugang einrichten: ${link} ${gilt}
-2. Unter «Erhebungen» die fertige E-Mail an deine Lehrpersonen öffnen und verschicken.${c.due_date ? ` Die Lehrpersonen füllen bis ${dueLong(c.due_date)} aus.` : ''}` : `Zugang einrichten: ${link} ${gilt}
-Nach der Anmeldung siehst du Rücklauf und Auswertung deines Schulhauses.`}
+1. ${einrichten}
+2. ${spaeter}
 
-Anmeldung später: ${login}
+${hilfe}
 
 ${persoenlich}
+${fragenAvs}
+
+${gruss(o)}`;
+    } else if (leader) {
+      // Mail 2: an eine Schulleitung. Mit laufender Erhebung steht der Auftrag gleich drin,
+      // darum erhält eine eingeladene Schulleitung keine zusätzliche Erhebungs-Mail.
+      const c = o.campaign;
+      const school = (o.roleText || '').replace(/^Schulleitung\s*/, '') || 'Dein Schulhaus';
+      const zweck = 'Die Lehrpersonen schätzen ihre digitalen Kompetenzen online selbst ein, ohne Namen und in etwa 20 Minuten. Das Ziel ist, den Weiterbildungsbedarf zu erkennen; es ist keine Beurteilung. Du siehst danach die zusammengefasste Auswertung deines Schulhauses, keine einzelnen Profile.';
+      const aufgaben = c
+        ? `Deine Aufgaben:
+
+1. ${einrichten}
+2. Bei der Erhebung unter «E-Mail oder QR-Code» die «E-Mail an die Lehrpersonen» öffnen und an die Lehrpersonen deines Schulhauses schicken.${c.due_date ? ` Die Lehrpersonen füllen bis ${dueLong(c.due_date)} aus.` : ''}${c.due_date ? '\n3. Einige Tage vor Ablauf der Erhebung dort die «Erinnerung an die Lehrpersonen» verschicken.' : ''}`
+        : einrichten;
+      body = `${anrede(o)}
+
+${erhebungSatz(c, school, o.vonRektorat)} ${zweck}
+
+${aufgaben}
+
+${spaeter}
+${hilfe}
+
+${persoenlich} Bei Fragen melde dich bei mir oder beim Amt für Volksschulen und Sport unter ${AVS_MAIL}.
 
 ${gruss(o)}`;
     } else {
-      // Übrige Zugänge: AVS an Schulleitung oder AVS-Konto (Sie), Rektorat an weitere Personen (du)
-      const intro = du
-        ? `Du erhältst einen persönlichen Zugang zur Erhebung «${PRODUKT}» ${alsText(o.roleText)}.`
-        : `Sie erhalten einen persönlichen Zugang zur Erhebung «${PRODUKT}» ${alsText(o.roleText)}.`;
-      const traeger = !o.admin && !leader;
+      // Rektorat/Hauptschulleitung → weitere Person für den ganzen Schulträger (Co-Rektorat, Stellvertretung, Schulverwaltung)
+      const traeger = (o.roleText || '').replace(/^für alle Schulhäuser von\s*/, '');
       body = `${anrede(o)}
 
-${intro}
+Unser Schulträger nimmt an der kantonalen Erhebung «${PRODUKT}» teil. Mit diesem Zugang betreust du die Erhebung für alle Schulhäuser von ${traeger}: Erhebungen eröffnen, Rücklauf und Auswertung aller Schulhäuser ansehen, Schulhäuser und Zugänge verwalten.
 
-Zugang einrichten: ${link} ${gilt}
-${du ? 'Danach meldest du dich' : 'Danach melden Sie sich'} unter ${login} an.${traeger ? '\n\n' + anleitung : ''}
+1. ${einrichten}
+2. ${spaeter}
 
-${persoenlich}
+${anleitung}
+${hilfe}
+
+${persoenlich} Bei Fragen melde dich bei mir.
 
 ${gruss(o)}`;
     }
@@ -327,5 +380,5 @@ ${gruss(o)}`;
     if (m.status === 'failed') el.insertAdjacentHTML('afterbegin', `<p class="small" style="margin-bottom:10px"><b>Die E-Mail an ${esc(m.to || o.email || '')} konnte nicht verschickt werden.</b> ${esc(m.error || '')} Bitte den Link selbst weitergeben oder später «Erneut senden».</p>`);
   }
 
-  window.UI = { inviteChip, userChip, bindChips, inviteResult, ITEMS, LV, $, $$, esc, fmt, date, dueShort, dueLong, duePast, api, levelsStrip, richText, introHTML, levelTag, radarSVG, meter, badge, download, today, confirmButton, copyText, heatTable, inviteLink, inviteMail, invitePanel, mailtoHref, PRODUKT, betreff, vorname };
+  window.UI = { inviteChip, userChip, bindChips, inviteResult, ITEMS, LV, $, $$, esc, fmt, date, dueShort, dueLong, duePast, api, levelsStrip, richText, introHTML, levelTag, radarSVG, meter, badge, download, today, confirmButton, copyText, heatTable, inviteLink, inviteMail, invitePanel, mailtoHref, PRODUKT, betreff, vorname, AVS_MAIL };
 })();

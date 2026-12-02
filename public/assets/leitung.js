@@ -357,46 +357,51 @@
   /* ---------- E-Mail-Vorlagen der Mailkette (Entscheid 2.12.2026, docs/mailkette.md) ----------
    * Ab Rektorat/Hauptschulleitung per du, Lehrpersonen als Gruppe. Die Knöpfe heissen in den Texten genau wie im Tool. */
   const kantonal = (c) => !!c.round_id;
-  // Satz zur Erhebung: Vorgabe AVS = kantonale Erhebung, sonst eigene Erhebung mit ihrem Titel
-  const teilnahmeSatz = (c, wer) => (kantonal(c)
-    ? `${wer} nimmt an der kantonalen Erhebung «${UI.PRODUKT}» teil.`
-    : `${wer} führt die Erhebung «${c.title}» durch (Selbsteinschätzung «${UI.PRODUKT}»).`);
   const gruss = () => `Liebe Grüsse\n${signature()}`;
-  // Mail 4: an die Lehrpersonen
+  // Mail 4: an die Lehrpersonen. forward = Weiterleitungsteil in Mail 3: Fragen an die eigene Schulleitung, ohne Unterschrift
   const mailSubject = (l) => UI.betreff(l.campaign.due_date ? `Bitte bis ${UI.dueShort(l.campaign.due_date)} ausfüllen` : 'Bitte ausfüllen');
-  function mailText(l) {
+  function mailText(l, forward) {
+    const c = l.campaign;
+    const intro = kantonal(c)
+      ? `Unsere Schule nimmt an der kantonalen Erhebung «${UI.PRODUKT}» teil.`
+      : `Unsere Schule führt die Erhebung «${c.title}» durch, eine Selbsteinschätzung zu «${UI.PRODUKT}». Es ist eine eigene Erhebung unserer Schule, nicht die kantonale Erhebung des AVS. Die Ergebnisse sehen nur wir.`;
+    const bis = c.due_date ? `Bitte bis ${UI.dueLong(c.due_date)} ausfüllen. ` : '';
     return `Liebe Lehrpersonen
 
-${teilnahmeSatz(l.campaign, 'Unsere Schule')} Ihr schätzt ein, wie ihr digitale Technologien im Unterricht und im Berufsalltag einsetzt. Die Ergebnisse helfen uns, passende Weiterbildungen zu planen. Es ist keine Beurteilung.
+${intro} Ihr schätzt ein, wie ihr digitale Technologien im Unterricht und im Berufsalltag einsetzt. Die Ergebnisse helfen uns, passende Weiterbildungen zu planen. Es ist keine Beurteilung.
 
 So geht es (etwa 20 Minuten, am besten am Computer):
+
 1. Link öffnen: ${linkFor(l)}
 2. Zyklus angeben und auf «Selbsteinschätzung starten» klicken.
 3. Persönlichen Code sichern. Das Tool erzeugt ihn automatisch, ein Login oder Passwort braucht es nicht.
 4. Fragebogen ausfüllen. Die Antworten werden laufend gespeichert, ihr könnt jederzeit unterbrechen. Zum Weitermachen öffnet ihr denselben Link, klickt auf «Weiter mit Code» und gebt euren Code ein. Ohne Code geht es nicht weiter.
 
-Am Schluss seht ihr euer persönliches Kompetenzprofil mit Hinweisen zur Weiterbildung.
+Am Schluss seht ihr euer persönliches Kompetenzprofil mit euren Stärken, euren Entwicklungsfeldern und passenden Weiterbildungsthemen.
 
 Die Teilnahme ist anonym. Schulleitung und Rektorat/Hauptschulleitung sehen nur zusammengefasste Ergebnisse, keine einzelnen Profile.
 
-${gruss()}`;
+${bis}${forward ? 'Bei Fragen meldet euch bei eurer Schulleitung.' : 'Bei Fragen meldet euch bei mir.'}
+Antworten auf häufige Fragen: ${location.origin}/hilfe${forward ? '' : '\n\n' + gruss()}`;
   }
   // Mail 7: Erinnerung an die Lehrpersonen. Die Teilnahme ist anonym, darum an alle, mit allen drei Fällen.
   const reminderSubject = (l) => UI.betreff(`Erinnerung, bitte bis ${UI.dueShort(l.campaign.due_date)} ausfüllen`);
   function reminderText(l) {
-    const name = kantonal(l.campaign) ? UI.PRODUKT : l.campaign.title;
+    const c = l.campaign;
+    const bis = UI.dueLong(c.due_date);
+    const intro = kantonal(c)
+      ? `Die Selbsteinschätzung «${UI.PRODUKT}» läuft noch bis ${bis}.`
+      : `Unsere Schule führt die Erhebung «${c.title}» durch, eine eigene Erhebung unserer Schule und nicht die kantonale Erhebung des AVS. Sie läuft noch bis ${bis}.`;
     return `Liebe Lehrpersonen
 
-Die Selbsteinschätzung «${name}» läuft noch bis ${UI.dueLong(l.campaign.due_date)}. Danke allen, die schon teilgenommen haben. Ihr müsst nichts mehr tun.
+${intro} Herzlichen Dank allen, die bereits teilgenommen haben. Für euch ist damit alles erledigt.
 
-Noch nicht begonnen? Link öffnen, Zyklus angeben und auf «Selbsteinschätzung starten» klicken:
+Falls ihr noch nicht begonnen habt, öffnet bitte den folgenden Link, gebt euren Zyklus an und klickt auf «Selbsteinschätzung starten»:
 ${linkFor(l)}
 
-Angefangen, aber nicht fertig? Denselben Link öffnen, auf «Weiter mit Code» klicken und euren Code eingeben.
+Falls ihr schon angefangen habt, öffnet ihr denselben Link, klickt auf «Weiter mit Code» und gebt euren persönlichen Code ein. Ist der Code nicht mehr auffindbar, beginnt ihr am besten einfach neu.
 
-Code nicht mehr da? Dann bitte einfach neu beginnen.
-
-Es dauert etwa 20 Minuten und ist anonym.
+Das Ausfüllen dauert etwa 20 Minuten, und die Teilnahme ist anonym. Bei Fragen meldet euch bei mir.
 
 ${gruss()}`;
   }
@@ -444,35 +449,46 @@ ${gruss()}`;
    * Eingeladen, Zugang noch nicht eingerichtet: Die Einladung enthält den Auftrag in der Regel schon (Mail 2),
    * darum zuerst ein Hinweis statt der Vorlage. Der Einladungslink steht nie in diesen Mails, weil sie weitergeleitet werden. */
   function leaderMail(l, leaders, all) {
+    const c = l.campaign;
     const one = all.length === 1 ? all[0] : null;
     const v = one ? UI.vorname(one.name) : '';
     const hallo = `Hallo${v ? ' ' + v : ''}`;
     // Nur der Name: Viele heissen schon «Schulhaus …» («Dein Schulhaus Schulhaus Nord» vermeiden)
-    const wer = l.school_name || 'Dein Schulhaus';
-    const due = l.campaign.due_date ? ` Die Lehrpersonen füllen bis ${UI.dueLong(l.campaign.due_date)} aus.` : '';
+    const school = l.school_name || 'Dein Schulhaus';
+    const kern = kantonal(c) ? `${school} nimmt an der kantonalen Erhebung «${UI.PRODUKT}» teil.` : `${school} führt die Erhebung «${c.title}» durch.`;
+    const abgrenzung = kantonal(c) ? '' : ' Es ist eine eigene Erhebung unseres Schulträgers, nicht die kantonale Erhebung des AVS. Die Ergebnisse sieht nur unser Schulträger.';
+    const satz = kern + abgrenzung;
     if (leaders.length) {
+      // Mail 3a: Schulleitung mit Zugang, neue Erhebung
+      const eroeffnet = c.links.length > 1 ? ` Ich habe sie für alle Schulhäuser eröffnet, ${school} hat einen eigenen Link.` : ' Ich habe sie eröffnet.';
       return {
         subject: UI.betreff(`Erhebung eröffnet für ${l.school_name}`),
         body: `${hallo}
 
-${teilnahmeSatz(l.campaign, wer)} Bitte melde dich unter ${location.origin}/leitung an und verschicke unter «Erhebungen» die fertige E-Mail an deine Lehrpersonen.${due}
+${kern}${eroeffnet}${abgrenzung}
 
-Dort siehst du auch den Rücklauf und später die Auswertung deines Schulhauses.
+Deine Aufgaben:
+
+1. Hier anmelden: ${location.origin}/leitung
+2. Bei der Erhebung unter «E-Mail oder QR-Code» die «E-Mail an die Lehrpersonen» öffnen und an die Lehrpersonen deines Schulhauses schicken.${c.due_date ? ` Die Lehrpersonen füllen bis ${UI.dueLong(c.due_date)} aus.` : ''}${c.due_date ? '\n3. Einige Tage vor Ablauf der Erhebung dort die «Erinnerung an die Lehrpersonen» verschicken.' : ''}
+
+Dort siehst du auch den Rücklauf und später die Auswertung deines Schulhauses. Bei Fragen melde dich bei mir.
 
 ${gruss()}`,
       };
     }
+    // Mail 3: ohne Zugang, Notiz plus Mail 4 zum Weiterleiten (dort Fragen an die Schulleitung, ohne Unterschrift)
     return {
       subject: UI.betreff(`Bitte an die Lehrpersonen von ${l.school_name} weiterleiten`),
       body: `${hallo}
 
-${teilnahmeSatz(l.campaign, wer)} Bitte leite die Nachricht unten an alle Lehrpersonen von ${l.school_name} weiter. Rücklauf und Auswertung bekommst du von mir.
+${satz} Bitte leite die Nachricht unten an alle Lehrpersonen deines Schulhauses weiter. Rücklauf und Auswertung bekommst du von mir. Bei Fragen melde dich bei mir.
 
 ${gruss()}
 
 ———— Zum Weiterleiten · Betreff: ${mailSubject(l)} ————
 
-${mailText(l)}`,
+${mailText(l, true)}`,
     };
   }
   function showLeaderMail(l, force) {
@@ -853,9 +869,9 @@ ${mailText(l)}`,
     // Laufende Erhebung eines Schulhauses (Vorgabe zuerst): Die Einladung an die Schulleitung enthält dann den Auftrag
     const campaignFor = (sid) => {
       const c = campaigns.find((x) => x.status === 'open' && x.links.some((l) => l.school_id === sid));
-      return c ? { title: c.title, due_date: c.due_date, round_id: c.round_id } : null;
+      return c ? { title: c.title, due_date: c.due_date, round_id: c.round_id, schools: c.links.length } : null;
     };
-    const mailOpts = (o) => ({ ...o, du: true, from: from(), campaign: /^Schulleitung\b/.test(o.roleText || '') ? campaignFor(o.schoolId) : null });
+    const mailOpts = (o) => ({ ...o, du: true, vonRektorat: isRektorat(), from: from(), campaign: /^Schulleitung\b/.test(o.roleText || '') ? campaignFor(o.schoolId) : null });
     // Rückmeldung beim Schulhaus, wenn es um eine Schulleitung geht (Rektoratssicht), sonst unter der Personenliste
     const panelFor = (x) => (x.role === 'leitung' && R && $(`[data-sinv="${x.school_id}"]`)) || out;
     // Aufklappbare Formulare: Schaltfläche verschwindet, solange das Formular offen ist

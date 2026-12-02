@@ -135,8 +135,8 @@ window.Wizard = (function () {
   // Einladung mit Auftrag (Mail 2): Die eben eröffnete Erhebung steht darin, darum keine zusätzliche Erhebungs-Mail
   const mailOf = (x) => {
     const v = host.vorgabe();
-    const campaign = st.links ? { title: v ? v.title : st.title, due_date: st.due || null, round_id: v ? v.id : null } : null;
-    return UI.inviteMail({ token: x.token, expires_at: x.expires_at, name: x.name, roleText: 'Schulleitung ' + x.school, campaign, du: true, from: host.from ? host.from() : '' });
+    const campaign = st.links ? { title: v ? v.title : st.title, due_date: st.due || null, round_id: v ? v.id : null, schools: st.links.length } : null;
+    return UI.inviteMail({ token: x.token, expires_at: x.expires_at, name: x.name, roleText: 'Schulleitung ' + x.school, campaign, du: true, vonRektorat: true, from: host.from ? host.from() : '' });
   };
   function versandBlock() {
     const mehr = st.versand.length > 1;

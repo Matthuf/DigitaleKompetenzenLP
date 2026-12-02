@@ -14,6 +14,7 @@ Stand: 2. Dezember 2026 · Repository: github.com/Matthuf/DigitaleKompetenzenLP 
 - Eigene Fragen der Schulen; fobizz-Themenbereiche als Empfehlung.
 - Betrieb über Vercel und Neon (Frankfurt), auch für die Liveversion (Entscheid 4.11.). Ob deren Datensicherung genügt, ist offen (Entscheid 17).
 - Mailkette AVS → Rektorat → Schulleitung → Lehrpersonen abgestimmt (2.12.), Regeln und Fundstellen in `docs/mailkette.md`.
+- Feedback-Runde zu allen Mails (2.12.): Links am Zeilenende (Outlook-Abstand), Leerzeilen vor Aufzählungen, Mail 2 mit Ziel und drei Aufgaben, Mail 3a mit Aufgaben, Mail 4 mit Datum und Fragen im Text, Mail 5 (Code) ausführlich, Erinnerung in ganzen Sätzen, eigene Erhebungen klar vom AVS abgegrenzt, neue Passwort- und Einladungstexte. AVS-Kontakt überall schuleundunterricht.avs@sz.ch.
 
 **Mailkette (2.12.):** Alle Mails in einem Durchgang aufeinander abgestimmt (Details `docs/mailkette.md`):
 - Ein Name in allen Betreffzeilen: «Digitale Kompetenzen von Lehrpersonen: …». Vorgabe umbenannt in «Digitale Kompetenzen von Lehrpersonen 2026/27» («ICT» klang nach Anwendungsskills).
@@ -190,6 +191,11 @@ Insgesamt 153 automatisierte Tests.
 - [ ] **fobizz-Zuordnung** (Excel, Blatt «Weiterbildung») im Team validieren
 - [ ] **fobizz-Themenbereiche verlinken** – erst für die Endversion, im Prototyp bewusst ohne Links
 - [ ] **Kontextfragen** prüfen: Kategorien für Funktion und Berufserfahrung. Achtung: Der Server akzeptiert nur die vorgegebenen Werte; neue Kategorien müssen im Code ergänzt werden.
+- [ ] **MAG:** Regel klären (Profil gehört der Lehrperson, Mitnehmen ins Mitarbeitergespräch freiwillig, niemand verlangt es) und im Infoschreiben, im Webinar und in der Hilfe kommunizieren. In den Mails bewusst nicht erwähnt (2.12.): Hinweis an Schulleitungen läse sich als Auftrag und verleitet zu geschönten Selbsteinschätzungen.
+- [ ] **Kurzanleitung zum Leitfaden umbauen** (2.12.): kein zweites, technisches PDF (veraltet am schnellsten, technische Hilfe steht schon in Mails, Assistent und Hilfeseite). Stattdessen das PDF ohne Klickschritte neu ausrichten: Ziel, sechs Stufen, wer sieht was, Datenschutz, Auswertung lesen und Weiterbildung ableiten, Zeitfenster. FAQ zu Passwort, Einladung, Code in die Hilfeseite. Vorher Inhalt des AVS-Infoschreibens klären (Überschneidung, evtl. Leitfaden als Beilage). Name z. B. «Leitfaden für Rektorate und Schulleitungen».
+- [ ] **Rechte der Schulverwaltung:** Weitere Personen des Schulträgers sehen alle Auswertungen. Für Co-Rektorat richtig, für die Schulverwaltung zu klären.
+- [ ] **Einladungsseite warnt nicht**, wenn im Browser schon jemand angemeldet ist; das Einlösen ersetzt die Anmeldung (beim Testen passiert, 2.12.). Vorschlag: Hinweis mit «Fortfahren»/«Abbrechen».
+- [ ] **Outlook-Test:** Mail 3 (rund 2500 Zeichen im mailto-Link) im Outlook des Kantons vollständig? Sonst Text in die Zwischenablage und mailto nur mit Empfänger und Betreff.
 - [ ] **Texte gegenlesen:** Hilfe/FAQ, Erste Schritte, Startseite. Die Mailvorlagen sind am 2.12. gemeinsam abgestimmt worden (`docs/mailkette.md`). Die Datenschutztexte sind am 30.9. angepasst worden, weil die Mindestgruppe entfällt. Einladungs-Mail und Hilfe zu Einladungen sind am 5.10. neu formuliert worden.
 - [ ] **Handout:** Überschrift «In vier Schritten zur Erhebung», es folgen aber nur zwei nummerierte Schritte (bestand schon vor dem 5.10.). Überschrift oder Gliederung anpassen.
 - [x] **Einleitung «Erhebungen» für Schulleitungen** zugeschnitten (4.10.): ein Satz plus «Das können Sie hier tun» (Link, Rücklauf, was das Rektorat festlegt, eigene Erhebung). Ohne Erhebung ist das Formular zu, mit Hinweis, zuerst beim Rektorat nachzufragen (Vorgabe AVS nur einmal pro Schulhaus).

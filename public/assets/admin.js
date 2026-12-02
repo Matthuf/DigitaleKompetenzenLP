@@ -327,7 +327,7 @@
       const u = d.users.find((x) => x.id === b.dataset.areset);
       try {
         const r = await api('POST', `admin/admins/${u.id}/reset`);
-        UI.invitePanel($('#adm-once'), { ...r, reset: true, name: u.display_name, from: AVS_FROM });
+        UI.invitePanel($('#adm-once'), { ...r, reset: true, admin: true, name: u.display_name, from: AVS_FROM });
       } catch (err) { $('#adm-msg').textContent = err.message; }
     }));
     $$('[data-adel]').forEach((el) => {

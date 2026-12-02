@@ -691,11 +691,11 @@ async function mailInvite(id, token, actor, req) {
 
 ${du ? 'Du erhältst' : 'Sie erhalten'} einen persönlichen Zugang zur Erhebung «Digitale Kompetenzen von Lehrpersonen» als ${roleText(i)}.
 
-Zugang einrichten: ${base}/einladung/${token} (gilt bis ${until}, nur einmal)
-${du ? 'Danach meldest du dich' : 'Danach melden Sie sich'} unter ${base}/leitung an.
+Zugang einrichten (gilt bis ${until}, nur einmal): ${base}/einladung/${token}
+${du ? 'Später meldest du dich hier an' : 'Später melden Sie sich hier an'}: ${base}/leitung
 ${i.role === 'traeger' ? `\nKurzanleitung (PDF, 3 Seiten): ${base}/kurzanleitung-rektorate.pdf\n` : ''}
 ${du ? 'Der Link ist persönlich. Bitte leite diese E-Mail nicht weiter.' : 'Der Link ist persönlich. Bitte leiten Sie diese E-Mail nicht weiter.'}
-${byAvs ? 'Fragen: avs@sz.ch\n' : ''}
+${byAvs ? 'Fragen: schuleundunterricht.avs@sz.ch\n' : ''}
 ${du ? 'Liebe Grüsse' : 'Freundliche Grüsse'}
 ${sender}
 

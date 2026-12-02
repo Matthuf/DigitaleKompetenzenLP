@@ -163,18 +163,28 @@
   });
 
   /* ---------- Persönlichen Code sichern ---------- */
+  // Mail 5 «Code per E-Mail an mich» und Datei «Code als Datei speichern» (Mailkette, Feedback 2.12.2026)
   function codeCardText(code) {
     const school = me && me.school ? me.school.name : $('#school-name').textContent;
     return [
-      'Digitale Kompetenzen von Lehrpersonen – persönlicher Code',
+      'Persönlicher Code für die Selbsteinschätzung «Digitale Kompetenzen von Lehrpersonen»',
       '',
       'Code: ' + code,
-      'Schule: ' + school,
-      'Profil öffnen: ' + location.origin + '/mein-profil',
-      'Gespeichert am: ' + new Date().toLocaleDateString('de-CH'),
+      'Schulhaus: ' + school,
+      'Erstellt am: ' + new Date().toLocaleDateString('de-CH'),
       '',
-      'Den Code nicht weitergeben. Er ist nicht mit dem Namen verknüpft.',
-      'Ohne Code lässt sich das Profil nicht wieder öffnen.',
+      'Mit diesem Code lässt sich:',
+      '',
+      '- die Selbsteinschätzung fortsetzen, wenn sie unterbrochen wurde,',
+      '- das persönliche Kompetenzprofil später wieder ansehen,',
+      '- bei einer späteren Erhebung das Ergebnis mit diesem Mal vergleichen.',
+      '',
+      'So geht es: ' + location.origin + '/mein-profil öffnen, Code eingeben und «Anmelden» klicken. Dann «Fortsetzen» oder «Profil ansehen» wählen.',
+      '',
+      'Wichtig:',
+      '',
+      '- Den Code gut aufbewahren und nicht weitergeben.',
+      '- Der Code ist nicht mit dem Namen verknüpft und lässt sich darum nicht wiederherstellen. Ohne Code lässt sich das Profil nicht mehr öffnen, und eine angefangene Selbsteinschätzung muss neu begonnen werden.',
     ].join('\r\n');
   }
   function codeActions(el, code) {
