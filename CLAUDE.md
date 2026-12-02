@@ -64,6 +64,7 @@ Keine Fremdbibliotheken im Frontend. Die Inhaltssicherheitsregel erlaubt nur eig
 - **Rollen:** AVS (`/admin`, intern «AVS-Bereich») · Rektorat/Hauptschulleitung und
   Schulleitung (`/leitung`, in der Oberfläche «Adminbereich Schule») · Lehrperson (`/t/<link>`).
 - **Begriffe:** Schulträger · Schulhaus · Erhebung · Vorgabe AVS (technisch «Runde»).
+  Name des Instruments: «Digitale Kompetenzen von Lehrpersonen», nie «ICT-Kompetenzen».
   «Lehrpersonen», nie «Kollegium». «Schulrat», nie «Schulpflege» (das ist Zürich).
 - **Keine Mindestgruppe** mehr: Auswertungen ab der ersten abgeschlossenen Teilnahme
   (Entscheid 30.9.2026 nach Rücksprache mit dem Datenschutz). Einzige Ausnahme: Freitexte
@@ -85,7 +86,8 @@ Keine Fremdbibliotheken im Frontend. Die Inhaltssicherheitsregel erlaubt nur eig
    abgeschnitten), nicht, dass es dort optimal aussieht. Keine Lösung zugunsten des Handys,
    die am Computer schlechter ist.
 3. Bei Änderungen am Druck: PDF erzeugen und ansehen, nicht nur den Code lesen.
-4. Texte gegenlesen: «ss», «Sie»-Form, keine Fachwörter ohne Erklärung.
+4. Texte gegenlesen: «ss», keine Fachwörter ohne Erklärung. Oberfläche in «Sie»-Form. **E-Mail-Vorlagen:** nur
+   Mails des AVS in Sie-Form, ab Rektorat/Hauptschulleitung per du; Regeln in `docs/mailkette.md` (Entscheid 2.12.2026).
 
 ## Umgang mit dem Nutzungsguthaben
 

@@ -178,7 +178,7 @@
     ].join('\r\n');
   }
   function codeActions(el, code) {
-    const mail = 'mailto:?subject=' + encodeURIComponent('Mein persönlicher Code: Digitale Kompetenzen') + '&body=' + encodeURIComponent(codeCardText(code));
+    const mail = 'mailto:?subject=' + encodeURIComponent('Digitale Kompetenzen von Lehrpersonen: mein persönlicher Code') + '&body=' + encodeURIComponent(codeCardText(code));
     el.innerHTML = `<button class="btn secondary" type="button" data-a="copy">Code kopieren</button>
       <button class="btn secondary" type="button" data-a="file">Code als Datei speichern</button>
       <a class="btn secondary" href="${esc(mail)}">Code per E-Mail an mich</a>`;

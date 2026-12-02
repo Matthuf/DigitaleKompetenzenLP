@@ -446,7 +446,7 @@ on('GET', 'leitung/context', async ({ req }) => {
       });
     });
   }
-  const rounds = await q(`select id, title, active from rounds order by created_at desc`);
+  const rounds = await q(`select id, title, active, to_char(due_by, 'YYYY-MM-DD') as due_by from rounds order by created_at desc`);
   const cur = await currentRound();
   return { role: u.role, traeger, schools, rounds, vorgabe: cur ? cur.id : null, mail: mailConfigured() };
 });
@@ -682,27 +682,26 @@ async function mailInvite(id, token, actor, req) {
     const person = i.creator_name && i.creator_name !== i.creator_username ? i.creator_name : '';
     const sender = byAvs ? 'Amt für Volksschulen und Sport, Kanton Schwyz'
       : (person ? person + '\n' : '') + (i.creator_role === 'traeger' ? `Rektorat/Hauptschulleitung ${i.traeger_name}` : `Schulleitung ${i.creator_school || ''}`);
-    const what = i.role === 'traeger'
-      ? 'Mit dem Zugang eröffnen Sie Erhebungen für alle Schulhäuser, sehen deren Rücklauf und Auswertung und verwalten Schulhäuser und Zugänge.'
-      : 'Mit dem Zugang verteilen Sie den Link zur Selbsteinschätzung an Ihre Lehrpersonen, sehen Rücklauf und Auswertung Ihres Schulhauses und können eigene Erhebungen eröffnen.';
+    // Gleiche Regeln wie die Vorlagen im Browser (Mailkette 2.12.2026): nur das AVS in Sie-Form, sonst du.
+    // Dieser Weg ist bewusst nicht eingerichtet (kein Mailserver), wird aber gleich gehalten.
+    const du = !byAvs;
     const until = new Date(i.expires_at).toLocaleDateString('de-CH', { timeZone: 'Europe/Zurich' });
-    const text = `Guten Tag${i.name ? ' ' + i.name : ''}
+    const first = i.name && !/^[a-z0-9._@-]+$/.test(i.name.trim()) ? i.name.trim().split(/\s+/)[0] : '';
+    const text = `${du ? `Hallo${first ? ' ' + first : ''}` : `Guten Tag${i.name ? ' ' + i.name : ''}`}
 
-Sie erhalten einen persönlichen Zugang zur Selbsteinschätzung «Digitale Kompetenzen von Lehrpersonen» des Kantons Schwyz, als ${roleText(i)}. ${what}
+${du ? 'Du erhältst' : 'Sie erhalten'} einen persönlichen Zugang zur Erhebung «Digitale Kompetenzen von Lehrpersonen» als ${roleText(i)}.
 
-Über den folgenden Link legen Sie Benutzername und Passwort selbst fest:
-${base}/einladung/${token}
-
-Der Link gilt bis ${until} und nur einmal. Danach melden Sie sich unter ${base}/leitung an.
-${i.role === 'traeger' ? `\nKurzanleitung für Rektorate und Hauptschulleitungen (PDF, drei Seiten):\n${base}/kurzanleitung-rektorate.pdf\n` : ''}
-Der Link ist persönlich. Bitte leiten Sie diese E-Mail nicht weiter: Wer den Link öffnet, richtet damit den Zugang für sich ein.
-${i.creator_email ? '\nBei Fragen antworten Sie einfach auf diese E-Mail.\n' : byAvs ? '\nBei Fragen: avs@sz.ch\n' : ''}
-Freundliche Grüsse
+Zugang einrichten: ${base}/einladung/${token} (gilt bis ${until}, nur einmal)
+${du ? 'Danach meldest du dich' : 'Danach melden Sie sich'} unter ${base}/leitung an.
+${i.role === 'traeger' ? `\nKurzanleitung (PDF, 3 Seiten): ${base}/kurzanleitung-rektorate.pdf\n` : ''}
+${du ? 'Der Link ist persönlich. Bitte leite diese E-Mail nicht weiter.' : 'Der Link ist persönlich. Bitte leiten Sie diese E-Mail nicht weiter.'}
+${byAvs ? 'Fragen: avs@sz.ch\n' : ''}
+${du ? 'Liebe Grüsse' : 'Freundliche Grüsse'}
 ${sender}
 
 --
-Automatisch verschickt über die Selbsteinschätzung «Digitale Kompetenzen von Lehrpersonen», Amt für Volksschulen und Sport, Kanton Schwyz.`;
-    r = await sendMail({ to: i.email, subject: `Ihr persönlicher Zugang: Selbsteinschätzung digitale Kompetenzen (${roleText(i)})`, text, replyTo: i.creator_email });
+Automatisch verschickt über die Erhebung «Digitale Kompetenzen von Lehrpersonen», Amt für Volksschulen und Sport, Kanton Schwyz.`;
+    r = await sendMail({ to: i.email, subject: `Digitale Kompetenzen von Lehrpersonen: ${du ? 'Dein' : 'Ihr'} Zugang als ${roleText(i)}`, text, replyTo: i.creator_email });
   }
   await q(`update invitations set mail_status = $1, mail_sent_at = case when $1 = 'sent' then now() else mail_sent_at end, mail_error = $2 where id = $3`,
     [r.ok ? 'sent' : 'failed', r.ok ? null : r.error, id]);
@@ -1040,7 +1039,7 @@ on('DELETE', 'admin/users/:id', async ({ req, params }) => {
 
 on('GET', 'admin/rounds', async ({ req }) => {
   await staff(req, 'admin');
-  return q(`select r.id, r.title, r.active, r.created_at,
+  return q(`select r.id, r.title, r.active, r.created_at, to_char(r.setup_by, 'YYYY-MM-DD') as setup_by, to_char(r.due_by, 'YYYY-MM-DD') as due_by,
                    (select count(distinct l.school_id)::int from campaigns c join campaign_links l on l.campaign_id = c.id where c.round_id = r.id) as schools,
                    (select count(*)::int from responses x join campaigns c on c.id = x.campaign_id where c.round_id = r.id and x.status = 'submitted') as submitted,
                    (select count(distinct c.traeger_id)::int from campaigns c where c.round_id = r.id) as traeger,
@@ -1051,7 +1050,7 @@ on('GET', 'admin/rounds', async ({ req }) => {
 on('POST', 'admin/rounds', async ({ req, body }) => {
   await staff(req, 'admin');
   const title = String(body.title || '').trim().slice(0, 80);
-  if (!title) fail(400, 'Bitte einen Titel angeben, z. B. «Erhebung ICT-Kompetenzen Lehrpersonen Schwyz».');
+  if (!title) fail(400, 'Bitte einen Titel angeben, z. B. «Digitale Kompetenzen von Lehrpersonen 2026/27».');
   const id = newId();
   await q(`insert into rounds (id, title) values ($1,$2)`, [id, title]);
   return { id };
@@ -1060,6 +1059,13 @@ on('PATCH', 'admin/rounds/:id', async ({ req, params, body }) => {
   await staff(req, 'admin');
   if (typeof body.active === 'boolean') await q(`update rounds set active = $1 where id = $2`, [body.active, params.id]);
   if (typeof body.title === 'string' && body.title.trim()) await q(`update rounds set title = $1 where id = $2`, [body.title.trim().slice(0, 80), params.id]);
+  // Zeitfenster: Datum JJJJ-MM-TT oder leer (= kein Datum)
+  for (const [k, col] of [['setupBy', 'setup_by'], ['dueBy', 'due_by']]) {
+    if (!(k in body)) continue;
+    const v = body[k] ? String(body[k]) : null;
+    if (v && !/^\d{4}-\d{2}-\d{2}$/.test(v)) fail(400, 'Bitte ein gültiges Datum angeben.');
+    await q(`update rounds set ${col} = $1 where id = $2`, [v, params.id]);
+  }
   return { ok: true };
 });
 

@@ -9,6 +9,11 @@
   const KIND = { primar: 'Primarstufe', sek: 'Sekundarstufe', gesamt: 'Primar- und Sekundarstufe' };
   const zyklenText = (z) => (z.length === 3 ? 'Zyklus 1–3' : z.join(', ').replace(/, Zyklus /g, ', '));
   // Stufe aus der Importliste: «beide», «gesamt», «Primar und Sek» → gesamt; Sek/Bezirk → sek; sonst primar
+  // Aktuelle Vorgabe (wählbar, neueste) für Titel und Zeitfenster in der Einladung an Rektorate (Mail 1)
+  async function vorgabe() {
+    if (!rounds.length) rounds = await api('GET', 'admin/rounds');
+    return rounds.find((r) => r.active) || rounds[0] || null;
+  }
   const parseKind = (v) => (/beide|gesamt|alle|primar.*sek|sek.*primar|1\s*[-–]\s*3/i.test(v || '') ? 'gesamt' : /sek|bezirk|zyklus\s*3/i.test(v || '') ? 'sek' : 'primar');
 
   /* ---------- Reiter ---------- */
@@ -95,7 +100,7 @@
       const i = invs.find((x) => x.id === b.dataset.irenew);
       const r = await api('POST', `admin/invitations/${i.id}/renew`);
       await renderPanel();
-      UI.inviteResult($('#pw-once'), r, { email: i.email, name: i.name, roleText: roleText(i), from: 'Amt für Volksschulen und Sport', renewed: true });
+      UI.inviteResult($('#pw-once'), r, { email: i.email, name: i.name, roleText: roleText(i), round: await vorgabe(), from: 'Amt für Volksschulen und Sport', renewed: true });
     }));
     $$('[data-idel]').forEach((el) => confirmButton(el, 'Zurückziehen', 'Einladung zurückziehen?', 'Ja, zurückziehen', async () => { await api('DELETE', `admin/invitations/${el.dataset.idel}`); renderPanel(); }, 'btn quiet small'));
     confirmButton($('#tr-delete'), 'Schulträger löschen', `«${t.name}» mit allen Schulen, Erhebungen und Antworten endgültig löschen?`, 'Ja, endgültig löschen', async () => {
@@ -128,7 +133,7 @@
       $('#user-new').value = ''; $('#user-new-name').value = '';
       await renderPanel();
       const school = schoolId ? t.schools.find((s) => s.id === schoolId) : null;
-      UI.inviteResult($('#pw-once'), r, { email: body.email, name: body.name, roleText: school ? 'Schulleitung ' + school.name : 'Rektorat/Hauptschulleitung ' + t.name, from: 'Amt für Volksschulen und Sport' });
+      UI.inviteResult($('#pw-once'), r, { email: body.email, name: body.name, roleText: school ? 'Schulleitung ' + school.name : 'Rektorat/Hauptschulleitung ' + t.name, round: await vorgabe(), from: 'Amt für Volksschulen und Sport' });
     } catch (err) { $('#user-msg').textContent = err.message; }
   });
 
@@ -183,13 +188,15 @@
         <thead><tr><th scope="col">Schulträger</th><th scope="col">Rektorat/ Hauptschulleitung</th><th scope="col">Ergebnis</th><th scope="col"><span class="sr-only">Aktionen</span></th></tr></thead>
         <tbody>${res.rows.map((r, k) => `<tr><td><b>${esc(r.traeger)}</b></td><td class="small">${esc(r.name || '')}<br>${esc(r.email || '')}</td><td class="small">${esc(r.status)}</td>
           <td>${r.token ? `<div class="row" style="gap:4px"><button class="btn quiet small" type="button" data-icopy="${k}">Link kopieren</button><a class="btn secondary small" data-imail="${k}" href="#">E-Mail öffnen</a></div>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
-    const mailOf = (r) => UI.inviteMail({ token: r.token, expires_at: r.expires_at, name: r.name, roleText: 'Rektorat/Hauptschulleitung ' + r.traeger, from: 'Amt für Volksschulen und Sport' });
+    const round = await vorgabe();
+    const mailOf = (r) => UI.inviteMail({ token: r.token, expires_at: r.expires_at, name: r.name, roleText: 'Rektorat/Hauptschulleitung ' + r.traeger, round, from: 'Amt für Volksschulen und Sport' });
     $$('[data-icopy]').forEach((b) => b.addEventListener('click', () => copyText(UI.inviteLink(res.rows[b.dataset.icopy].token), b)));
     $$('[data-imail]').forEach((a) => { const r = res.rows[a.dataset.imail]; const m = mailOf(r); a.href = `mailto:${encodeURIComponent(r.email)}?subject=${encodeURIComponent(m.subject)}&body=${encodeURIComponent(m.body)}`; });
     $('#imp-csv').addEventListener('click', () => {
       // Formelzeichen am Anfang entschärfen (Schutz vor Formel-Ausführung in Excel)
       const q = (v) => { let t = String(v ?? ''); if (/^[=+\-@\t\r]/.test(t)) t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; };
-      const rows = [['Schulträger', 'Name', 'E-Mail', 'Einladungslink', 'Gültig bis']].concat(withLink.map((r) => [r.traeger, r.name, r.email, UI.inviteLink(r.token), date(r.expires_at)]));
+      // Betreff und Text wie beim Weg über das E-Mail-Programm, damit beide Wege dieselbe Mail ergeben
+      const rows = [['Schulträger', 'Name', 'E-Mail', 'Einladungslink', 'Gültig bis', 'Betreff', 'Text']].concat(withLink.map((r) => { const m = mailOf(r); return [r.traeger, r.name, r.email, UI.inviteLink(r.token), date(r.expires_at), m.subject, m.body]; }));
       UI.download(`Einladungen_Schultraeger_${UI.today()}.csv`, '﻿' + rows.map((r) => r.map(q).join(';')).join('\r\n'), 'text/csv;charset=utf-8');
     });
   }
@@ -198,14 +205,34 @@
   $('#imp-template').addEventListener('click', () => UI.download('Vorlage_Schultraeger.csv', '﻿' + 'Schulträger;Stufe;Name Rektorat/Hauptschulleitung;E-Mail\r\nGemeinde Musterdorf;Primar;Maria Muster;rektorat@musterdorf.ch\r\nBezirk Muster;Sek;Hans Beispiel;hauptschulleitung@bezirk-muster.ch\r\nBezirk Beispiel;beide;Eva Beispiel;rektorat@bezirk-beispiel.ch\r\n', 'text/csv;charset=utf-8'));
 
   /* ---------- Vorgegebene Erhebung (technisch: «round») ---------- */
+  // Kantonales Zeitfenster: steht in der Einladung an die Rektorate und wird im Assistenten als Zieldatum vorgeschlagen
+  const zeitfenster = (r) => (r.setup_by || r.due_by
+    ? `Einrichten bis ${r.setup_by ? UI.dueShort(r.setup_by) : '–'}<br>Ausfüllen bis ${r.due_by ? UI.dueShort(r.due_by) : '–'}`
+    : '<span class="muted">noch offen</span>');
   async function loadRounds() {
     rounds = await api('GET', 'admin/rounds');
-    $('#round-table').innerHTML = rounds.length ? `<thead><tr><th scope="col">Erhebung</th><th scope="col">Status</th><th scope="col" class="num">Schulträger dabei</th><th scope="col" class="num">mit Teilnahmen</th><th scope="col" class="num">Schulhäuser</th><th scope="col" class="num">Teilnahmen abgeschlossen</th><th scope="col">Erfasst</th><th scope="col"><span class="sr-only">Aktionen</span></th></tr></thead>
+    $('#round-table').innerHTML = rounds.length ? `<thead><tr><th scope="col">Erhebung</th><th scope="col">Status</th><th scope="col" class="num">Schulträger dabei</th><th scope="col" class="num">mit Teilnahmen</th><th scope="col" class="num">Schulhäuser</th><th scope="col" class="num">Teilnahmen abgeschlossen</th><th scope="col">Zeitfenster</th><th scope="col"><span class="sr-only">Aktionen</span></th></tr></thead>
       <tbody>${rounds.map((r) => `<tr><td><b>${esc(r.title)}</b></td><td><span class="status ${r.active ? 'open' : 'closed'}">${r.active ? 'wählbar' : 'nicht mehr wählbar'}</span></td>
-        <td class="num" data-label="Schulträger dabei">${r.traeger} von ${r.traeger_total}</td><td class="num" data-label="mit Teilnahmen">${r.traeger_data}</td><td class="num" data-label="Schulhäuser">${r.schools}</td><td class="num" data-label="Teilnahmen abgeschlossen">${r.submitted}</td><td>${date(r.created_at)}</td>
-        <td><div class="row" style="gap:6px"><button class="btn quiet" type="button" data-rtitle="${r.id}">Umbenennen</button><button class="btn quiet" type="button" data-round="${r.id}" data-active="${r.active ? 1 : 0}">${r.active ? 'Nicht mehr wählbar machen' : 'Wieder wählbar machen'}</button></div></td></tr>`).join('')}</tbody>`
+        <td class="num" data-label="Schulträger dabei">${r.traeger} von ${r.traeger_total}</td><td class="num" data-label="mit Teilnahmen">${r.traeger_data}</td><td class="num" data-label="Schulhäuser">${r.schools}</td><td class="num" data-label="Teilnahmen abgeschlossen">${r.submitted}</td>
+        <td class="small" data-label="Zeitfenster">${zeitfenster(r)}</td>
+        <td><div class="row" style="gap:6px"><button class="btn quiet" type="button" data-rtitle="${r.id}">Umbenennen</button><button class="btn quiet" type="button" data-rzeit="${r.id}">Zeitfenster</button><button class="btn quiet" type="button" data-round="${r.id}" data-active="${r.active ? 1 : 0}">${r.active ? 'Nicht mehr wählbar machen' : 'Wieder wählbar machen'}</button></div></td></tr>`).join('')}</tbody>`
       : `<tbody><tr><td class="muted">Noch keine Vorgabe. Die Erhebung für alle Schulträger hier erfassen.</td></tr></tbody>`;
     $$('[data-round]').forEach((b) => b.addEventListener('click', async () => { await api('PATCH', `admin/rounds/${b.dataset.round}`, { active: b.dataset.active !== '1' }); loadRounds(); }));
+    $$('[data-rzeit]').forEach((b) => b.addEventListener('click', () => {
+      const r = rounds.find((x) => x.id === b.dataset.rzeit);
+      const td = b.closest('tr').querySelector('[data-label="Zeitfenster"]');
+      td.innerHTML = `<div class="stack" style="gap:6px">
+          <label class="small" for="rs-${r.id}">Rektorate richten ein bis</label><input type="date" id="rs-${r.id}" value="${esc(r.setup_by || '')}" style="width:170px">
+          <label class="small" for="rd-${r.id}">Lehrpersonen füllen aus bis</label><input type="date" id="rd-${r.id}" value="${esc(r.due_by || '')}" style="width:170px">
+          <div class="row" style="gap:6px"><button class="btn secondary small" type="button">Speichern</button><button class="btn quiet small" type="button">Abbrechen</button></div><span class="error small"></span></div>`;
+      const [save, cancel] = td.querySelectorAll('button');
+      td.querySelector('input').focus();
+      save.addEventListener('click', async () => {
+        try { await api('PATCH', `admin/rounds/${r.id}`, { setupBy: $(`#rs-${r.id}`).value || null, dueBy: $(`#rd-${r.id}`).value || null }); loadRounds(); }
+        catch (err) { td.querySelector('.error').textContent = err.message; }
+      });
+      cancel.addEventListener('click', loadRounds);
+    }));
     $$('[data-rtitle]').forEach((b) => b.addEventListener('click', () => {
       const r = rounds.find((x) => x.id === b.dataset.rtitle);
       const td = b.closest('tr').firstElementChild;

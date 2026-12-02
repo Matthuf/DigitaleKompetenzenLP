@@ -13,6 +13,10 @@ window.Wizard = (function () {
     st = { rahmen: null, idx: 0, erledigt: 0, neue: [''], gesamtName: '', invites: {}, versand: [], due: '', title: '', busy: false, fehler: '', links: null };
     // Wer schon Schulhäuser erfasst hat, hat den Rahmen bereits gewählt: nicht nochmals danach fragen
     if (host.schools().length) { st.rahmen = 'getrennt'; st.idx = 2; st.erledigt = 2; }
+    // Zieldatum: Vorschlag aus dem kantonalen Zeitfenster der Vorgabe, sofern es noch nicht vorbei ist
+    const v = host.vorgabe();
+    const heute = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    if (v && v.due_by && v.due_by >= heute) st.due = v.due_by;
     if (!dlg) {
       dlg = document.createElement('dialog');
       dlg.id = 'wizard';
@@ -114,7 +118,7 @@ window.Wizard = (function () {
       ${v ? '' : `<div class="wz-field"><label class="small" for="wz-title"><b>Titel der Erhebung</b></label><input type="text" id="wz-title" value="${esc(st.title)}" placeholder="z. B. Herbst 2026" maxlength="80" style="width:100%;max-width:360px"></div>`}
       <div class="wz-field"><label class="small" for="wz-due"><b>Ausfüllen bis</b> <span class="muted">(freiwillig)</span></label>
         <input type="date" id="wz-due" value="${esc(st.due)}" min="${heute}" style="width:200px">
-        <p class="small muted">Erscheint in der E-Mail-Vorlage und auf der Startseite der Lehrpersonen. Die Erhebung schliesst nicht automatisch.</p></div>`;
+        <p class="small muted">${v && v.due_by ? 'Vorgeschlagen ist das Datum aus dem kantonalen Zeitfenster. ' : ''}Erscheint in den E-Mail-Vorlagen und auf der Startseite der Lehrpersonen. Die Erhebung schliesst nicht automatisch.</p></div>`;
   }
 
   const BILD = { rahmen: bildRahmen, haeuser: bildHaeuser, leitungen: bildLeitungen, eroeffnen: bildEroeffnen };
@@ -126,14 +130,20 @@ window.Wizard = (function () {
     const n = schulhaeuser().length;
     return `<p class="wz-lead">Die Erhebung ist eingerichtet${st.rahmen === 'gesamt' ? '' : ` für ${n === 1 ? 'Ihr Schulhaus' : `Ihre ${n} Schulhäuser`}`}.</p>
       ${st.versand.length ? versandBlock() : ''}
-      <p class="wz-next"><b>${st.versand.length ? 'Danach' : 'Als Nächstes'}:</b> Im Adminbereich finden Sie bei der Erhebung die Teilnahmelinks für die Lehrpersonen, die E-Mail-Vorlagen (an die Lehrpersonen und an die Schulleitung), den QR-Code, den Rücklauf und die eigenen Fragen.</p>`;
+      <p class="wz-next"><b>${st.versand.length ? 'Danach' : 'Als Nächstes'}:</b> Im Adminbereich finden Sie bei der Erhebung die Teilnahmelinks für die Lehrpersonen, die E-Mail-Vorlagen (an die Lehrpersonen, eine Erinnerung und für Schulhäuser ohne eingeladene Schulleitung eine E-Mail an die Schulleitung), den QR-Code, den Rücklauf und die eigenen Fragen.</p>`;
   }
-  const mailOf = (v) => UI.inviteMail({ token: v.token, expires_at: v.expires_at, name: v.name, roleText: 'Schulleitung ' + v.school, from: host.from ? host.from() : '' });
+  // Einladung mit Auftrag (Mail 2): Die eben eröffnete Erhebung steht darin, darum keine zusätzliche Erhebungs-Mail
+  const mailOf = (x) => {
+    const v = host.vorgabe();
+    const campaign = st.links ? { title: v ? v.title : st.title, due_date: st.due || null, round_id: v ? v.id : null } : null;
+    return UI.inviteMail({ token: x.token, expires_at: x.expires_at, name: x.name, roleText: 'Schulleitung ' + x.school, campaign, du: true, from: host.from ? host.from() : '' });
+  };
   function versandBlock() {
     const mehr = st.versand.length > 1;
     return `<section class="wz-send" aria-labelledby="wz-send-h">
         <h3 id="wz-send-h">Einladung${mehr ? 'en' : ''} verschicken</h3>
         <p class="small">Jede Schulleitung erhält ihre persönliche Einladung über Ihr E-Mail-Programm. Empfänger, Betreff und Text sind eingesetzt.
+          Die Einladung enthält auch den Auftrag, den Link an die Lehrpersonen zu verteilen. Eine zusätzliche E-Mail an diese Schulleitungen braucht es nicht.
           Die Links sind nur jetzt verfügbar; später lässt sich unter «Schulen und Zugänge» mit «Erneut senden» ein neuer Link verschicken.</p>
         <ul class="list-plain wz-send-list">${st.versand.map((v, i) => `<li>
           <div class="wz-send-who"><span><b>${esc(v.name || 'Schulleitung')}</b> <span class="muted">· ${esc(v.school)}</span></span>

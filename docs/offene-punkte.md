@@ -1,18 +1,30 @@
 # Selbsteinschätzung digitale Kompetenzen SZ – offene Punkte
 
-Stand: 1. Dezember 2026 · Repository: github.com/Matthuf/DigitaleKompetenzenLP · Testinstanz: digitale-kompetenzen-lp.vercel.app
+Stand: 2. Dezember 2026 · Repository: github.com/Matthuf/DigitaleKompetenzenLP · Testinstanz: digitale-kompetenzen-lp.vercel.app
 
 ## Stand in Kürze
 
 **Servervariante:**
 - Schulträger (Gemeinde/Bezirk) mit Schulhäusern; Rollen AVS, Rektorat/Hauptschulleitung, Schulleitung und Lehrperson.
 - Zyklen statt Schulstufen, pro Schulhaus einstellbar (innerhalb der Stufe des Trägers).
-- Eine vom AVS vorgegebene Erhebung: «Erhebung ICT-Kompetenzen Lehrpersonen Schwyz». Eine spätere zweite Vorgabe (z. B. zwei Jahre später, zum Vergleich) ist als Option offen (siehe Entscheid 15).
+- Eine vom AVS vorgegebene Erhebung: «Digitale Kompetenzen von Lehrpersonen 2026/27» (bis 2.12. «Erhebung ICT-Kompetenzen Lehrpersonen Schwyz»), mit kantonalem Zeitfenster. Eine spätere zweite Vorgabe (z. B. zwei Jahre später, zum Vergleich) ist als Option offen (siehe Entscheid 15).
 - Kantonale AVS-Auswertung ohne Bezug zu Schulen, nur aus der Vorgabe, ab Teilnahmen aus drei Schulträgern.
 - Zugänge per Einladung: Das AVS importiert nur die Schulträger (oberste Ebene). Schulhäuser und weitere Zugänge erfassen Rektorat bzw. Hauptschulleitung selbst.
 - Auswertungen: Netz, Balken, Verteilung, Boxplot, Wer braucht was?, Voraussetzungen, Gruppenvergleiche, Bericht als PDF, Bilder, CSV.
 - Eigene Fragen der Schulen; fobizz-Themenbereiche als Empfehlung.
 - Betrieb über Vercel und Neon (Frankfurt), auch für die Liveversion (Entscheid 4.11.). Ob deren Datensicherung genügt, ist offen (Entscheid 17).
+- Mailkette AVS → Rektorat → Schulleitung → Lehrpersonen abgestimmt (2.12.), Regeln und Fundstellen in `docs/mailkette.md`.
+
+**Mailkette (2.12.):** Alle Mails in einem Durchgang aufeinander abgestimmt (Details `docs/mailkette.md`):
+- Ein Name in allen Betreffzeilen: «Digitale Kompetenzen von Lehrpersonen: …». Vorgabe umbenannt in «Digitale Kompetenzen von Lehrpersonen 2026/27» («ICT» klang nach Anwendungsskills).
+- Nur das AVS schreibt in Sie-Form, ab Rektorat/Hauptschulleitung per du; Lehrpersonen «Liebe Lehrpersonen». Die Oberfläche bleibt in Sie-Form.
+- Einladung an Rektorate mit Aufgabenliste und kantonalem Zeitfenster (neu unter «Vorgabe AVS»: «Einrichten bis», «Ausfüllen bis»; ohne Datum sichtbar «[Datum]»). Serienbrief-CSV mit Betreff und Text.
+- Einladung an Schulleitungen enthält den Auftrag (Link verteilen, Zieldatum), darum keine zweite Mail mehr an eingeladene Schulleitungen. «E-Mail an die Schulleitung» zeigt bei offener Einladung zuerst einen Hinweis; ohne Zugang eine kurze Notiz plus die Mail an die Lehrpersonen zum Weiterleiten.
+- Mail an die Lehrpersonen mit Ablauf in vier Schritten (Knöpfe wie im Tool, Code ohne Login, Weiterfahren mit Code); Datum im Betreff.
+- Neu: «Erinnerung an die Lehrpersonen» im Menü «E-Mail oder QR-Code», sobald ein Zieldatum gesetzt ist; ohne Rücklaufzahl (Entscheid 2.12.).
+- Assistent schlägt «Ausfüllen bis» der Vorgabe als Zieldatum vor.
+- Eigene Erhebungen der Schulen: Texte sagen «führt die Erhebung «[Titel]» durch» statt «kantonale Erhebung».
+- Reiter «Vorgabe AVS»: Spalte «Erfasst» durch «Zeitfenster» ersetzt.
 
 **Sicherheitsprüfung (29.9.):** Befunde umgesetzt: kein Ersatzschlüssel mehr, Sitzungen widerrufbar, Passwort-Links 24 Stunden, Rate Limits mit Warnung, AVS-Auswertung nur pro vorgegebener Erhebung, Protokoll. Die damals eingebaute Mindestgruppe 5 ist am 30.9. wieder entfernt worden (siehe unten).
 
@@ -91,7 +103,7 @@ Stand: 1. Dezember 2026 · Repository: github.com/Matthuf/DigitaleKompetenzenLP 
 - **Keine Vermischung:** Die kantonale Auswertung nimmt nur Erhebungen der Vorgabe, nie eigene Erhebungen (war schon so, jetzt mit Test abgesichert).
 - **Schwelle drei Schulträger:** Kantonswerte erst ab Teilnahmen aus drei Trägern; Zyklusfilter und Vergleiche nur, wenn jede Gruppe aus drei Trägern stammt (sonst wäre z. B. «Zyklus 3» der Wert eines einzelnen Bezirks). Gilt nur für die AVS-Sicht, nicht für Schulen.
 - **Vollständigkeit für das AVS:** Reiter «Vorgabe AVS» zeigt «X von Y Schulträgern dabei», davon mit Teilnahmen, Schulhäuser, abgeschlossene Teilnahmen. Teilnahme- und Erhebungszahlen pro Träger im AVS-Bereich entfernt.
-- **Bezeichnung** «Erhebung ICT-Kompetenzen Lehrpersonen Schwyz» (mit Bindestrich), bestehende Vorgabe wird beim Deployment umbenannt.
+- **Bezeichnung** «Erhebung ICT-Kompetenzen Lehrpersonen Schwyz» (mit Bindestrich), bestehende Vorgabe wird beim Deployment umbenannt. Seit 2.12. «Digitale Kompetenzen von Lehrpersonen 2026/27».
 - Bekannte Grenzen: «Teilgenommen» heisst technisch «Vorgabe eröffnet und abgeschlossen», echte Teilnahme lässt sich nicht erzwingen. Das Protokoll im AVS-Bereich zeigt weiterhin, welcher Träger eine Erhebung eröffnet hat. Die Vorgabe lässt sich jederzeit wieder öffnen (auch nach einer eigenen Erhebung).
 
 **Kein eigener Mailserver (5.10., Entscheid):** Einladungen und Erhebungs-Mails verschickt das Rektorat selbst über sein E-Mail-Programm (mailto mit eingesetzten Angaben). Der eingebaute SMTP-Versand (`lib/mail.js`) bleibt unkonfiguriert und wird nicht ausgebaut.
@@ -141,7 +153,7 @@ Insgesamt 153 automatisierte Tests.
 | 5 | **Aufbewahrung und Löschung:** Wie lange bleiben Erhebungen, Protokoll und Zähler gespeichert? Wer löscht? | In Abklärung mit dem Datenschutz. Danach automatische Löschung einbauen. |
 | 6 | **Ansprache** Du oder Sie? | Der Webguide verlangt «Sie». Die Texte sind heute teils neutral formuliert. |
 | 7 | **Lizenz der Itemtexte** (DigCompEdu Bavaria / ALP Dillingen) klären | Gilt auch für die Kurzfassung, weil sie auf den Originaltexten aufbaut. |
-| 8 | **Vorgegebene Erhebung:** Zeitraum, Pilotschulen? Kommunikation an Rektorate? | Titel «Erhebung ICT-Kompetenzen Lehrpersonen Schwyz» (4.10.). Im Admin unter «Vorgabe AVS» erfassen bzw. umbenennen. Kommunikation: Eigene Erhebungen erst nach Abschluss der Vorgabe. |
+| 8 | **Vorgegebene Erhebung:** Zeitraum, Pilotschulen? Kommunikation an Rektorate? | Titel «Digitale Kompetenzen von Lehrpersonen 2026/27» (2.12., vorher «Erhebung ICT-Kompetenzen Lehrpersonen Schwyz»). Zeitraum: Der Kanton gibt ein Zeitfenster vor, noch nicht definiert; einzutragen unter «Vorgabe AVS» → «Zeitfenster». Kommunikation: Infoschreiben des AVS an Rektorate und Hauptschulleitungen plus freiwilliges Webinar, danach die Einladung aus dem Tool (2.12.). Im Admin unter «Vorgabe AVS» erfassen bzw. umbenennen. Kommunikation: Eigene Erhebungen erst nach Abschluss der Vorgabe. |
 | 15 | **Zweite Vorgabe später** (z. B. zwei Jahre später, zum Vergleich)? | Technisch schon möglich, Daten bleiben pro Vorgabe getrennt. Vorher nötig: Zustand «Vorgabe abgeschlossen» (schliesst alle zugehörigen Erhebungen, kein Wiederöffnen), sonst ändern sich die Daten der ersten Vorgabe weiter; Vergleichsansicht zweier Vorgaben im AVS-Bereich; Items müssen gleich bleiben (`instrument_version`). |
 | 16 | **Schwelle drei Schulträger** mit dem Datenschutz bestätigen | Umgesetzt 4.10. (`MIN_TRAEGER` in `api/router.js`). Betrifft nur die kantonale AVS-Sicht; Personen-Mindestgruppe bleibt entfallen. |
 | 17 | **Datensicherung:** Genügt, was Vercel und Neon mitbringen? Sonst Speicherort, Aufbewahrung, tragbarer Datenverlust und Verantwortliche festlegen (5.10., Fragestellung präzisiert 4.11.) | **Zuerst abklären:** Welche Sicherung bietet Neon im gewählten Tarif (History Window, Snapshots, Dauer, Wiederherstellung durch uns selbst)? Vercel speichert keine Daten der Anwendung, nur Code und Umgebungsvariablen. Einschätzung: Das «History Window» von Neon (je nach Tarif 6 Stunden bis max. 30 Tage) liegt beim selben Anbieter und im selben Konto; es schützt vor Fehlern und versehentlichem Löschen, nicht vor Kontoverlust, Kündigung oder einem Ausfall beim Anbieter. Ob das genügt, ist ein Entscheid über das tragbare Risiko. **Pflicht vor dem Start der Vorgabe-Erhebung**, weil diese Daten nicht reproduzierbar sind. Falls nicht ausreichend, zu entscheiden: (a) Speicherort ausserhalb von Neon, z. B. Schweizer Cloud (Infomaniak, Exoscale) oder kantonaler Speicher, nicht GitHub; (b) Aufbewahrung, Vorschlag 7 tägliche, 4 wöchentliche, 3 monatliche Stände (kürzer, z. B. 30 Tage, falls der Datenschutz das verlangt); (c) tragbarer Datenverlust, Vorschlag max. 24 Stunden (tägliche Sicherung); (d) wer den Entschlüsselungsschlüssel verwahrt (mind. zwei Personen). Mit dem Datenschutz klären (Entscheid 3/5): Backups enthalten Namen und E-Mails der Zugänge und pseudonyme Antworten; gelöschte Daten bleiben bis zum Ablauf der Aufbewahrung im Backup – gehört in die Datenschutzerklärung. Technische Umsetzung siehe Abschnitt 3. |
@@ -178,7 +190,7 @@ Insgesamt 153 automatisierte Tests.
 - [ ] **fobizz-Zuordnung** (Excel, Blatt «Weiterbildung») im Team validieren
 - [ ] **fobizz-Themenbereiche verlinken** – erst für die Endversion, im Prototyp bewusst ohne Links
 - [ ] **Kontextfragen** prüfen: Kategorien für Funktion und Berufserfahrung. Achtung: Der Server akzeptiert nur die vorgegebenen Werte; neue Kategorien müssen im Code ergänzt werden.
-- [ ] **Texte gegenlesen:** Hilfe/FAQ, Erste Schritte, Mailvorlagen (an die Lehrpersonen, an die Schulleitung, Einladung Zugang, Passwort-Link), Startseite. Die Datenschutztexte sind am 30.9. angepasst worden, weil die Mindestgruppe entfällt. Einladungs-Mail und Hilfe zu Einladungen sind am 5.10. neu formuliert worden.
+- [ ] **Texte gegenlesen:** Hilfe/FAQ, Erste Schritte, Startseite. Die Mailvorlagen sind am 2.12. gemeinsam abgestimmt worden (`docs/mailkette.md`). Die Datenschutztexte sind am 30.9. angepasst worden, weil die Mindestgruppe entfällt. Einladungs-Mail und Hilfe zu Einladungen sind am 5.10. neu formuliert worden.
 - [ ] **Handout:** Überschrift «In vier Schritten zur Erhebung», es folgen aber nur zwei nummerierte Schritte (bestand schon vor dem 5.10.). Überschrift oder Gliederung anpassen.
 - [x] **Einleitung «Erhebungen» für Schulleitungen** zugeschnitten (4.10.): ein Satz plus «Das können Sie hier tun» (Link, Rücklauf, was das Rektorat festlegt, eigene Erhebung). Ohne Erhebung ist das Formular zu, mit Hinweis, zuerst beim Rektorat nachzufragen (Vorgabe AVS nur einmal pro Schulhaus).
 
@@ -223,10 +235,10 @@ Insgesamt 153 automatisierte Tests.
 
 ## 5 Als Nächstes testen (Testinstanz)
 
-1. Im Admin unter «Vorgabe AVS» prüfen, dass die Erhebung «Erhebung ICT-Kompetenzen Lehrpersonen Schwyz» heisst (wird beim Deployment automatisch umbenannt) und die Spalten «Schulträger dabei» und «mit Teilnahmen» stimmen.
+1. Im Admin unter «Vorgabe AVS» prüfen, dass die Erhebung «Digitale Kompetenzen von Lehrpersonen 2026/27» heisst (wird beim Deployment automatisch umbenannt), ein Test-Zeitfenster eintragen und die Spalten «Schulträger dabei» und «mit Teilnahmen» stimmen.
 2. Unter «Liste importieren» 2–3 Test-Träger einfügen (ohne Schulhäuser) und die Einladung annehmen.
-3. Als Rektorat den «Ersten Schritten» folgen: Schulhäuser erfassen, Schulleitungen im Assistenten einladen (eigene Adresse verwenden), die vorgegebene Erhebung eröffnen (mit Zieldatum). Am Schluss pro Schulleitung «Im E-Mail-Programm öffnen»: Kommen Empfänger, Betreff «Ihr persönlicher Zugang …» und Link im eigenen Mailprogramm richtig an (Outlook, Apple Mail, Handy)? Link einlösen. Die Teilnahmelinks stehen danach in der Erhebungskarte.
-3a. Unter «Schulen und Zugänge» bei einer offenen Einladung «Erneut senden»: alter Link ungültig, neuer im E-Mail-Programm. In der Erhebungskarte «E-Mail an die Schulleitung» für ein Schulhaus mit offener Einladung öffnen: Satz zur separaten Einladung, kein Einladungslink.
+3. Als Rektorat den «Ersten Schritten» folgen: Schulhäuser erfassen, Schulleitungen im Assistenten einladen (eigene Adresse verwenden), die vorgegebene Erhebung eröffnen (mit Zieldatum). Am Schluss pro Schulleitung «Im E-Mail-Programm öffnen»: Kommen Empfänger, Betreff «Digitale Kompetenzen von Lehrpersonen: Dein Zugang …», Auftrag mit Zieldatum und Link im eigenen Mailprogramm richtig an (Outlook, Apple Mail, Handy)? Link einlösen. Die Teilnahmelinks stehen danach in der Erhebungskarte.
+3a. Unter «Schulen und Zugänge» bei einer offenen Einladung «Erneut senden»: alter Link ungültig, neuer im E-Mail-Programm. In der Erhebungskarte «E-Mail an die Schulleitung» für ein Schulhaus mit offener Einladung öffnen: zuerst der Hinweis, dann «E-Mail zum Weiterleiten erstellen», kein Einladungslink. **Mit dem Outlook des Kantons prüfen, ob diese längste Mail (rund 2300 Zeichen im mailto-Link) vollständig ankommt.** Auch «Erinnerung an die Lehrpersonen» ansehen.
 4. Erhebungskarte ansehen (Computer und Handy): Übersicht der Schulhäuser, «Link kopieren», Menü «E-Mail oder QR-Code», Rücklauf eintragen, eigene Fragen vor dem Verteilen.
 5. «Schulen und Zugänge» ansehen (Computer und Handy): Schulleitungen beim Schulhaus (Passwort-Link, Löschen, Einladung), «Rektorat und Verwaltung», Zyklen nur passend zur Stufe des Trägers.
 6. Als Lehrpersonen über die Links teilnehmen (Gemeinde: Zyklus wählen; Bezirk: Zyklus 3 fest). Neues Frageformat am Computer und am Handy ansehen, Profil drucken (Farben sollten ohne Zutun erscheinen).

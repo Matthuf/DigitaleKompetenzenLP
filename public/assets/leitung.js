@@ -82,13 +82,14 @@
       <span class="bar" aria-hidden="true"><span style="width:${quote}%"></span></span>`;
   }
   // Rektorat: «E-Mail an die Schulleitung» zuerst, weil meist die Schulleitung den Link weitergibt
-  function menuHTML(l) {
+  function menuHTML(l, c) {
     const item = (attr, title, sub) => `<button class="menu-item" type="button" ${attr}="${l.id}"><b>${title}</b><span>${sub}</span></button>`;
     return `<details class="menu" data-menu>
         <summary class="btn quiet small">E-Mail oder QR-Code <span aria-hidden="true">▾</span></summary>
         <div class="menu-list">
           ${isRektorat() ? item('data-slmail', 'E-Mail an die Schulleitung', 'Sie leitet den Link an ihre Lehrpersonen weiter') : ''}
           ${item('data-mail', 'E-Mail an die Lehrpersonen', 'Fertiger Text mit Link, zum Anpassen')}
+          ${c && c.due_date ? item('data-remind', 'Erinnerung an die Lehrpersonen', 'Einige Tage vor dem Zieldatum verschicken') : ''}
           ${item('data-qr', 'QR-Code', 'Zum Ausdrucken oder für eine Präsentation')}
         </div></details>`;
   }
@@ -101,7 +102,7 @@
         <td class="num" data-label="Abgeschlossen">${l.submitted}</td>
         <td class="num" data-label="In Bearbeitung">${l.drafts}</td>
         <td class="quote" data-label="Rücklauf" data-quote="${l.id}">${quoteHTML(l)}</td>
-        ${open ? `<td class="act"><button class="btn ${c.links.length === 1 ? '' : 'secondary '}small" type="button" data-copy="${l.id}" aria-label="Teilnahmelink kopieren: ${esc(l.school_name)}">Teilnahmelink kopieren</button>${menuHTML(l)}</td>` : ''}
+        ${open ? `<td class="act"><button class="btn ${c.links.length === 1 ? '' : 'secondary '}small" type="button" data-copy="${l.id}" aria-label="Teilnahmelink kopieren: ${esc(l.school_name)}">Teilnahmelink kopieren</button>${menuHTML(l, c)}</td>` : ''}
       </tr>
       ${l.expected && l.submitted + l.drafts > l.expected ? `<tr class="s-note"><td colspan="${cols}"><p class="box box--warning small" role="note">Über diesen Link wurden mehr Teilnahmen gestartet (${l.submitted + l.drafts}), als Lehrpersonen erwartet werden (${l.expected}). Möglicherweise wurde der Link über die eigenen Lehrpersonen hinaus weitergegeben. Bei Bedarf die Anzahl anpassen oder die Erhebung schliessen und neu eröffnen.</p></td></tr>` : ''}
       ${open ? `<tr class="s-share"><td colspan="${cols}"><div class="share" data-share="${l.id}" hidden></div></td></tr>` : ''}`).join('');
@@ -260,6 +261,7 @@
       d.querySelectorAll('.menu-item').forEach((b) => b.addEventListener('click', () => { d.open = false; }));
     });
     $$('[data-mail]').forEach((b) => b.addEventListener('click', () => showMail(linkById(b.dataset.mail))));
+    $$('[data-remind]').forEach((b) => b.addEventListener('click', () => showReminder(linkById(b.dataset.remind))));
     $$('[data-slmail]').forEach((b) => b.addEventListener('click', () => showLeaderMail(linkById(b.dataset.slmail))));
     $$('[data-qr]').forEach((b) => b.addEventListener('click', () => showQR(linkById(b.dataset.qr))));
     $$('[data-expected]').forEach((b) => b.addEventListener('click', () => editExpected(linkById(b.dataset.expected))));
@@ -352,21 +354,51 @@
     box.querySelector('[data-c]').addEventListener('click', renderCampaigns);
   }
 
+  /* ---------- E-Mail-Vorlagen der Mailkette (Entscheid 2.12.2026, docs/mailkette.md) ----------
+   * Ab Rektorat/Hauptschulleitung per du, Lehrpersonen als Gruppe. Die Knöpfe heissen in den Texten genau wie im Tool. */
+  const kantonal = (c) => !!c.round_id;
+  // Satz zur Erhebung: Vorgabe AVS = kantonale Erhebung, sonst eigene Erhebung mit ihrem Titel
+  const teilnahmeSatz = (c, wer) => (kantonal(c)
+    ? `${wer} nimmt an der kantonalen Erhebung «${UI.PRODUKT}» teil.`
+    : `${wer} führt die Erhebung «${c.title}» durch (Selbsteinschätzung «${UI.PRODUKT}»).`);
+  const gruss = () => `Liebe Grüsse\n${signature()}`;
+  // Mail 4: an die Lehrpersonen
+  const mailSubject = (l) => UI.betreff(l.campaign.due_date ? `Bitte bis ${UI.dueShort(l.campaign.due_date)} ausfüllen` : 'Bitte ausfüllen');
   function mailText(l) {
-    const due = l.campaign.due_date ? UI.dueLong(l.campaign.due_date) : '[Datum]';
-    return `Liebe Kolleginnen und Kollegen
+    return `Liebe Lehrpersonen
 
-Im Rahmen der Erhebung «${l.campaign.title}» laden wir Sie ein, die Selbsteinschätzung zu Ihren digitalen Kompetenzen auszufüllen. Sie dauert etwa 20 Minuten und lässt sich jederzeit unterbrechen.
+${teilnahmeSatz(l.campaign, 'Unsere Schule')} Ihr schätzt ein, wie ihr digitale Technologien im Unterricht und im Berufsalltag einsetzt. Die Ergebnisse helfen uns, passende Weiterbildungen zu planen. Es ist keine Beurteilung.
 
-Link zur Selbsteinschätzung für ${l.school_name}:
+So geht es (etwa 20 Minuten, am besten am Computer):
+1. Link öffnen: ${linkFor(l)}
+2. Zyklus angeben und auf «Selbsteinschätzung starten» klicken.
+3. Persönlichen Code sichern. Das Tool erzeugt ihn automatisch, ein Login oder Passwort braucht es nicht.
+4. Fragebogen ausfüllen. Die Antworten werden laufend gespeichert, ihr könnt jederzeit unterbrechen. Zum Weitermachen öffnet ihr denselben Link, klickt auf «Weiter mit Code» und gebt euren Code ein. Ohne Code geht es nicht weiter.
+
+Am Schluss seht ihr euer persönliches Kompetenzprofil mit Hinweisen zur Weiterbildung.
+
+Die Teilnahme ist anonym. Schulleitung und Rektorat/Hauptschulleitung sehen nur zusammengefasste Ergebnisse, keine einzelnen Profile.
+
+${gruss()}`;
+  }
+  // Mail 7: Erinnerung an die Lehrpersonen. Die Teilnahme ist anonym, darum an alle, mit allen drei Fällen.
+  const reminderSubject = (l) => UI.betreff(`Erinnerung, bitte bis ${UI.dueShort(l.campaign.due_date)} ausfüllen`);
+  function reminderText(l) {
+    const name = kantonal(l.campaign) ? UI.PRODUKT : l.campaign.title;
+    return `Liebe Lehrpersonen
+
+Die Selbsteinschätzung «${name}» läuft noch bis ${UI.dueLong(l.campaign.due_date)}. Danke allen, die schon teilgenommen haben. Ihr müsst nichts mehr tun.
+
+Noch nicht begonnen? Link öffnen, Zyklus angeben und auf «Selbsteinschätzung starten» klicken:
 ${linkFor(l)}
 
-Die Teilnahme erfolgt ohne Namen. Nach dem Start erhalten Sie einen persönlichen Code. Bitte bewahren Sie ihn gut auf: Damit können Sie später weiterfahren und Ihr Profil wieder öffnen. Schulleitung sowie Rektorat/Hauptschulleitung sehen nur zusammengefasste Ergebnisse, keine einzelnen Profile.
+Angefangen, aber nicht fertig? Denselben Link öffnen, auf «Weiter mit Code» klicken und euren Code eingeben.
 
-Bitte schliessen Sie die Selbsteinschätzung bis ${due} ab.
+Code nicht mehr da? Dann bitte einfach neu beginnen.
 
-Freundliche Grüsse
-${signature()}`;
+Es dauert etwa 20 Minuten und ist anonym.
+
+${gruss()}`;
   }
   function sharePanel(l) {
     $$('[data-share]').forEach((p) => { if (p.dataset.share !== l.id) p.hidden = true; });
@@ -374,80 +406,99 @@ ${signature()}`;
     p.hidden = false;
     return p;
   }
-  function showMail(l) {
-    const p = sharePanel(l);
-    const subject = `Selbsteinschätzung digitale Kompetenzen: ${l.campaign.title}`;
-    p.innerHTML = `<div class="row" style="justify-content:space-between"><h4 style="margin:0">E-Mail an die Lehrpersonen${isRektorat() ? ' von ' + esc(l.school_name) : ''}</h4><button class="btn quiet small" type="button" data-close>Schliessen</button></div>
-      <p class="small muted">${l.campaign.due_date ? 'Text bei Bedarf anpassen' : 'Text anpassen (zum Beispiel das Datum)'}, dann kopieren oder im E-Mail-Programm öffnen.</p>
-      <div class="field"><label for="mail-subj-${l.id}" class="small">Betreff</label><input type="text" id="mail-subj-${l.id}" value="${esc(subject)}"></div>
-      <div class="field"><label for="mail-body-${l.id}" class="small">Text</label><textarea id="mail-body-${l.id}">${esc(mailText(l))}</textarea></div>
+  /* Vorlage mit Feldern An/Betreff/Text; «Im E-Mail-Programm öffnen» als Hauptaktion. */
+  function mailPanel(p, key, o) {
+    p.innerHTML = `<div class="row" style="justify-content:space-between"><h4 style="margin:0">${o.heading}</h4><button class="btn quiet small" type="button" data-close>Schliessen</button></div>
+      ${o.note ? `<p class="small muted">${o.note}</p>` : ''}
+      ${o.to !== undefined ? `<div class="field"><label for="${key}-to" class="small">An</label><input type="text" id="${key}-to" value="${esc(o.to)}" placeholder="${esc(o.toPlaceholder || '')}"></div>` : ''}
+      <div class="field"><label for="${key}-subj" class="small">Betreff</label><input type="text" id="${key}-subj" value="${esc(o.subject)}"></div>
+      <div class="field"><label for="${key}-body" class="small">Text</label><textarea id="${key}-body">${esc(o.body)}</textarea></div>
       <div class="row"><a class="btn" data-mailto href="#">Im E-Mail-Programm öffnen</a><button class="btn quiet" type="button" data-copytext>Text kopieren</button></div>`;
-    const upd = () => { p.querySelector('[data-mailto]').href = 'mailto:?subject=' + encodeURIComponent($(`#mail-subj-${l.id}`).value) + '&body=' + encodeURIComponent($(`#mail-body-${l.id}`).value); };
+    const upd = () => {
+      const toEl = $(`#${key}-to`);
+      const rcpt = toEl ? toEl.value.split(/[,;\s]+/).filter(Boolean).map((a) => a.replace(/[?&#%]/g, encodeURIComponent)).join(',') : '';
+      p.querySelector('[data-mailto]').href = 'mailto:' + rcpt + '?subject=' + encodeURIComponent($(`#${key}-subj`).value) + '&body=' + encodeURIComponent($(`#${key}-body`).value);
+    };
     upd();
     p.querySelectorAll('input, textarea').forEach((x) => x.addEventListener('input', upd));
-    p.querySelector('[data-copytext]').addEventListener('click', (e) => copyText($(`#mail-body-${l.id}`).value, e.currentTarget));
+    p.querySelector('[data-copytext]').addEventListener('click', (e) => copyText($(`#${key}-body`).value, e.currentTarget));
     p.querySelector('[data-close]').addEventListener('click', () => { p.hidden = true; });
   }
-  /* E-Mail des Rektorats an die Schulleitung eines Schulhauses.
-   * Mit Zugang: Hinweis auf Anmeldung (dort Rücklauf, Vorlagen, Auswertung). Ohne Zugang: Link zum Weiterleiten. */
-  // leaders: Schulleitungen mit Zugang (bestimmt den Text); all: dazu offene Einladungen (nur für die Anrede)
-  function leaderMailText(l, leaders, all = leaders) {
-    const due = l.campaign.due_date ? UI.dueLong(l.campaign.due_date) : '';
-    const greet = all.length === 1 && all[0].name && !/^[a-z0-9._-]+$/.test(all[0].name) ? `Guten Tag ${all[0].name}` : 'Guten Tag';
-    const intro = `Für die Selbsteinschätzung «Digitale Kompetenzen von Lehrpersonen» ist die Erhebung «${l.campaign.title}» eröffnet. ${l.school_name} nimmt mit einem eigenen Link teil.`;
-    // Eingeladen, Zugang noch nicht eingerichtet: Hinweis auf die separate Einladung. Der Einladungslink selbst steht nie
-    // in dieser Mail, weil sie an die Lehrpersonen weitergeleitet wird (wer ihn einlöst, übernähme den Zugang).
-    const pending = !leaders.length && all.some((x) => x.invited && !x.expired);
-    const privacy = 'Die Teilnahme dauert etwa 20 Minuten und erfolgt ohne Namen. Schulleitung sowie Rektorat/Hauptschulleitung sehen nur zusammengefasste Ergebnisse, keine einzelnen Profile.';
-    const body = leaders.length
-      ? `${intro}
-
-Bitte geben Sie den Link an Ihre Lehrpersonen weiter${due ? ` und bitten Sie um Teilnahme bis ${due}` : ''}. Nach der Anmeldung unter ${location.origin}/leitung finden Sie ihn unter «Erhebungen», zusammen mit einer E-Mail-Vorlage für die Lehrpersonen und einem QR-Code. Dort sehen Sie auch den Rücklauf und später die Auswertung Ihres Schulhauses.
-
-Link für die Lehrpersonen von ${l.school_name}:
-${linkFor(l)}
-
-${privacy}`
-      : `${intro}
-
-Bitte leiten Sie den folgenden Link an Ihre Lehrpersonen weiter${due ? `, mit der Bitte um Teilnahme bis ${due}` : ''}:
-${linkFor(l)}
-${pending ? `
-Für Ihren persönlichen Zugang erhalten Sie eine separate E-Mail mit einer Einladung (Betreff «Ihr persönlicher Zugang …»). Damit sehen Sie den Rücklauf und später die Auswertung Ihres Schulhauses.
-` : ''}
-${privacy}`;
-    return `${greet}
-
-${body}
-
-Freundliche Grüsse
-${signature()}`;
+  function showMail(l) {
+    mailPanel(sharePanel(l), `mail-${l.id}`, {
+      heading: `E-Mail an die Lehrpersonen${isRektorat() ? ' von ' + esc(l.school_name) : ''}`,
+      note: `Text bei Bedarf anpassen, dann im E-Mail-Programm öffnen.${l.campaign.due_date ? '' : ' Ohne Zieldatum steht keines im Betreff; es lässt sich bei der Erhebung unter «Zieldatum» setzen.'}`,
+      subject: mailSubject(l), body: mailText(l),
+    });
   }
-  function showLeaderMail(l) {
+  function showReminder(l) {
+    mailPanel(sharePanel(l), `rem-${l.id}`, {
+      heading: `Erinnerung an die Lehrpersonen${isRektorat() ? ' von ' + esc(l.school_name) : ''}`,
+      note: 'Einige Tage vor dem Zieldatum verschicken. Weil die Teilnahme anonym ist, geht die Erinnerung an alle; der Text spricht darum auch jene an, die schon fertig sind.',
+      subject: reminderSubject(l), body: reminderText(l),
+    });
+  }
+  /* E-Mail des Rektorats an die Schulleitung eines Schulhauses.
+   * Mit Zugang: kurzer Hinweis, dass die Erhebung eröffnet ist (Link und Vorlagen findet sie nach der Anmeldung).
+   * Ohne Zugang (Mail 3): kurze Notiz plus die E-Mail an die Lehrpersonen zum Weiterleiten.
+   * Eingeladen, Zugang noch nicht eingerichtet: Die Einladung enthält den Auftrag in der Regel schon (Mail 2),
+   * darum zuerst ein Hinweis statt der Vorlage. Der Einladungslink steht nie in diesen Mails, weil sie weitergeleitet werden. */
+  function leaderMail(l, leaders, all) {
+    const one = all.length === 1 ? all[0] : null;
+    const v = one ? UI.vorname(one.name) : '';
+    const hallo = `Hallo${v ? ' ' + v : ''}`;
+    // Nur der Name: Viele heissen schon «Schulhaus …» («Dein Schulhaus Schulhaus Nord» vermeiden)
+    const wer = l.school_name || 'Dein Schulhaus';
+    const due = l.campaign.due_date ? ` Die Lehrpersonen füllen bis ${UI.dueLong(l.campaign.due_date)} aus.` : '';
+    if (leaders.length) {
+      return {
+        subject: UI.betreff(`Erhebung eröffnet für ${l.school_name}`),
+        body: `${hallo}
+
+${teilnahmeSatz(l.campaign, wer)} Bitte melde dich unter ${location.origin}/leitung an und verschicke unter «Erhebungen» die fertige E-Mail an deine Lehrpersonen.${due}
+
+Dort siehst du auch den Rücklauf und später die Auswertung deines Schulhauses.
+
+${gruss()}`,
+      };
+    }
+    return {
+      subject: UI.betreff(`Bitte an die Lehrpersonen von ${l.school_name} weiterleiten`),
+      body: `${hallo}
+
+${teilnahmeSatz(l.campaign, wer)} Bitte leite die Nachricht unten an alle Lehrpersonen von ${l.school_name} weiter. Rücklauf und Auswertung bekommst du von mir.
+
+${gruss()}
+
+———— Zum Weiterleiten · Betreff: ${mailSubject(l)} ————
+
+${mailText(l)}`,
+    };
+  }
+  function showLeaderMail(l, force) {
     const p = sharePanel(l);
     const school = ctx.schools.find((s) => s.id === l.school_id) || {};
     const all = school.leaders || [];
     const leaders = all.filter((x) => !x.invited); // mit eigenem Zugang
+    const pending = !leaders.length && all.some((x) => x.invited && !x.expired);
+    if (pending && !force) {
+      p.innerHTML = `<div class="row" style="justify-content:space-between"><h4 style="margin:0">E-Mail an die Schulleitung von ${esc(l.school_name)}</h4><button class="btn quiet small" type="button" data-close>Schliessen</button></div>
+        <div class="box box--info stack" style="gap:8px"><p><b>Die Schulleitung ist eingeladen.</b> Ihre Einladung enthält den Auftrag bereits, wenn sie im Assistenten «Jetzt einrichten» oder nach dem Eröffnen dieser Erhebung verschickt wurde. Eine zusätzliche E-Mail braucht es dann nicht.</p>
+          <p class="small">Ist die Einladung nicht angekommen, unter <a href="#team">Schulen und Zugänge</a> «Erneut senden». Soll die Schulleitung den Link trotzdem gleich weiterleiten, die E-Mail zum Weiterleiten verwenden.</p>
+          <div><button class="btn secondary small" type="button" data-force>E-Mail zum Weiterleiten erstellen</button></div></div>`;
+      p.querySelector('[data-close]').addEventListener('click', () => { p.hidden = true; });
+      p.querySelector('[data-force]').addEventListener('click', () => showLeaderMail(l, true));
+      return;
+    }
     const to = all.map((x) => x.email).filter(Boolean).join(', '); // auch offene Einladungen
-    const subject = `Erhebung «${l.campaign.title}» eröffnet: ${l.school_name}`;
-    p.innerHTML = `<div class="row" style="justify-content:space-between"><h4 style="margin:0">E-Mail an die Schulleitung von ${esc(l.school_name)}</h4><button class="btn quiet small" type="button" data-close>Schliessen</button></div>
-      <p class="small muted">${leaders.length
-        ? `Die Schulleitung hat einen eigenen Zugang und findet den Link auch nach dem Anmelden. Text bei Bedarf anpassen, dann kopieren oder im E-Mail-Programm öffnen.`
-        : all.length
-          ? `Die Schulleitung von ${esc(l.school_name)} ist eingeladen, hat ihren Zugang aber noch nicht eingerichtet. Die Vorlage enthält darum den Link zum Weiterleiten${all.some((x) => x.invited && !x.expired) ? ' und verweist auf die separate Einladung' : ''}.${to ? ' Die hinterlegte Adresse ist bereits eingetragen.' : ' Die Adresse tragen Sie selbst ein.'} Die Einladung selbst verschicken Sie unter <a href="#team">Schulen und Zugänge</a>, nie in dieser Mail, weil sie weitergeleitet wird.`
-          : `Für ${esc(l.school_name)} ist noch kein Zugang für eine Schulleitung eingerichtet. Die Vorlage enthält darum den Link zum Weiterleiten. Empfänger selbst eintragen oder die Schulleitung unter <a href="#team">Schulen und Zugänge</a> einladen.`}</p>
-      <div class="field"><label for="slm-to-${l.id}" class="small">An</label><input type="text" id="slm-to-${l.id}" value="${esc(to)}" placeholder="E-Mail der Schulleitung"></div>
-      <div class="field"><label for="slm-subj-${l.id}" class="small">Betreff</label><input type="text" id="slm-subj-${l.id}" value="${esc(subject)}"></div>
-      <div class="field"><label for="slm-body-${l.id}" class="small">Text</label><textarea id="slm-body-${l.id}">${esc(leaderMailText(l, leaders, all))}</textarea></div>
-      <div class="row"><a class="btn" data-mailto href="#">Im E-Mail-Programm öffnen</a><button class="btn quiet" type="button" data-copytext>Text kopieren</button></div>`;
-    const upd = () => {
-      const rcpt = $(`#slm-to-${l.id}`).value.split(/[,;\s]+/).filter(Boolean).map((a) => a.replace(/[?&#%]/g, encodeURIComponent)).join(',');
-      p.querySelector('[data-mailto]').href = 'mailto:' + rcpt + '?subject=' + encodeURIComponent($(`#slm-subj-${l.id}`).value) + '&body=' + encodeURIComponent($(`#slm-body-${l.id}`).value);
-    };
-    upd();
-    p.querySelectorAll('input, textarea').forEach((x) => x.addEventListener('input', upd));
-    p.querySelector('[data-copytext]').addEventListener('click', (e) => copyText($(`#slm-body-${l.id}`).value, e.currentTarget));
-    p.querySelector('[data-close]').addEventListener('click', () => { p.hidden = true; });
+    const m = leaderMail(l, leaders, all);
+    mailPanel(p, `slm-${l.id}`, {
+      heading: `E-Mail an die Schulleitung von ${esc(l.school_name)}`,
+      note: leaders.length
+        ? 'Die Schulleitung hat einen eigenen Zugang und findet Link und Vorlagen nach der Anmeldung.'
+        : `Die Schulleitung hat keinen eigenen Zugang. Die Vorlage enthält darum die E-Mail an die Lehrpersonen zum Weiterleiten.${to ? '' : ' Die Adresse tragen Sie selbst ein oder laden die Schulleitung unter <a href="#team">Schulen und Zugänge</a> ein.'}`,
+      to, toPlaceholder: 'E-Mail der Schulleitung', subject: m.subject, body: m.body,
+    });
   }
   function showQR(l) {
     const p = sharePanel(l);
@@ -798,7 +849,13 @@ ${signature()}`;
     UI.bindChips(box);
     const out = $('#team-inv-out');
     const from = () => signature();
-    const roleText = (i) => (i.role === 'traeger' ? 'Person mit Zugang für alle Schulhäuser von ' + ctx.traeger.name : 'Schulleitung ' + (i.school_name || ''));
+    const roleText = (i) => (i.role === 'traeger' ? 'für alle Schulhäuser von ' + ctx.traeger.name : 'Schulleitung ' + (i.school_name || ''));
+    // Laufende Erhebung eines Schulhauses (Vorgabe zuerst): Die Einladung an die Schulleitung enthält dann den Auftrag
+    const campaignFor = (sid) => {
+      const c = campaigns.find((x) => x.status === 'open' && x.links.some((l) => l.school_id === sid));
+      return c ? { title: c.title, due_date: c.due_date, round_id: c.round_id } : null;
+    };
+    const mailOpts = (o) => ({ ...o, du: true, from: from(), campaign: /^Schulleitung\b/.test(o.roleText || '') ? campaignFor(o.schoolId) : null });
     // Rückmeldung beim Schulhaus, wenn es um eine Schulleitung geht (Rektoratssicht), sonst unter der Personenliste
     const panelFor = (x) => (x.role === 'leitung' && R && $(`[data-sinv="${x.school_id}"]`)) || out;
     // Aufklappbare Formulare: Schaltfläche verschwindet, solange das Formular offen ist
@@ -851,13 +908,13 @@ ${signature()}`;
         try {
           const r = await api('POST', 'leitung/invitations', body);
           await loadTeam();
-          UI.inviteResult($(`[data-sinv="${sid}"]`), r, { email: body.email.trim(), name: body.name.trim(), roleText: 'Schulleitung ' + school.name, from: from() });
+          UI.inviteResult($(`[data-sinv="${sid}"]`), r, mailOpts({ email: body.email.trim(), name: body.name.trim(), roleText: 'Schulleitung ' + school.name, schoolId: sid }));
         } catch (err) { msg.textContent = err.message; }
       }));
     }
     $$('[data-ureset]').forEach((b) => b.addEventListener('click', async () => {
       const u = t.users.find((x) => x.id === b.dataset.ureset), panel = panelFor(u);
-      try { const r = await api('POST', `leitung/users/${u.id}/reset`); UI.invitePanel(panel, { ...r, reset: true, name: u.display_name, from: from() }); }
+      try { const r = await api('POST', `leitung/users/${u.id}/reset`); UI.invitePanel(panel, { ...r, reset: true, du: true, name: u.display_name, from: from() }); }
       catch (err) { panel.hidden = false; panel.textContent = err.message; }
     }));
     $$('[data-udel]').forEach((b) => b.addEventListener('click', () => {
@@ -870,7 +927,7 @@ ${signature()}`;
       try {
         const r = await api('POST', `leitung/invitations/${i.id}/renew`);
         await loadTeam();
-        UI.inviteResult(panelFor(i), r, { email: i.email, name: i.name, roleText: roleText(i), from: from(), renewed: true });
+        UI.inviteResult(panelFor(i), r, mailOpts({ email: i.email, name: i.name, roleText: roleText(i), schoolId: i.school_id, renewed: true }));
       } catch (err) { const p = panelFor(i); p.hidden = false; p.textContent = err.message; }
     }));
     $$('[data-idel]').forEach((b) => b.addEventListener('click', () => {
@@ -886,7 +943,7 @@ ${signature()}`;
       try {
         const r = await api('POST', 'leitung/invitations', body);
         await loadTeam();
-        UI.inviteResult($('#team-inv-out'), r, { email: body.email.trim(), name: body.name.trim(), roleText: roleText({ role: body.role, school_name: R ? '' : orgName() }), from: from() });
+        UI.inviteResult($('#team-inv-out'), r, mailOpts({ email: body.email.trim(), name: body.name.trim(), roleText: roleText({ role: body.role, school_name: R ? '' : orgName() }), schoolId: body.schoolId }));
       } catch (err) { $('#inv-msg').textContent = err.message; }
     });
   }

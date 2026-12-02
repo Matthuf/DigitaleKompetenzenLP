@@ -171,16 +171,99 @@
    * Einladungslink und Teilnahmelink stehen bewusst nie in derselben Mail: Die Erhebungs-Mail wird weitergeleitet,
    * und wer einen mitgeschickten Einladungslink einlöst, übernimmt den Zugang. */
   const inviteLink = (token) => `${location.origin}/einladung/${token}`;
+
+  /* Mailkette (Entscheid 2.12.2026, siehe docs/mailkette.md): ein Name in allen Betreffzeilen; nur das AVS schreibt
+   * in Sie-Form, ab Rektorat/Hauptschulleitung per du; Lehrpersonen als Gruppe («Liebe Lehrpersonen», ihr). */
+  const PRODUKT = 'Digitale Kompetenzen von Lehrpersonen';
+  const betreff = (t) => `${PRODUKT}: ${t}`;
+  // Vorname: erstes Wort des Namensfelds; ein reiner Benutzername (nur Kleinbuchstaben, Ziffern, Zeichen) gilt nicht als Name
+  const vorname = (n) => { const t = String(n || '').trim(); return t && !/^[a-z0-9._@-]+$/.test(t) ? t.split(/\s+/)[0] : ''; };
+  const anrede = (o) => (o.du ? `Hallo${vorname(o.name) ? ' ' + vorname(o.name) : ''}` : `Guten Tag${o.name ? ' ' + o.name : ''}`);
+  const gruss = (o) => `${o.du ? 'Liebe Grüsse' : 'Freundliche Grüsse'}\n${o.from || ''}`;
+  // Datum für Mailtexte, sonst sichtbarer Platzhalter
+  const bisDatum = (d) => dueLong(d) || '[Datum]';
+  // «als Schulleitung X» bzw. «für alle Schulhäuser von X»
+  const alsText = (r) => (/^für /.test(r || '') ? r : 'als ' + (r || ''));
+
   function inviteMail(o) {
     const link = inviteLink(o.token);
+    const du = !!o.du;
     const leader = /^Schulleitung\b/.test(o.roleText || '');
-    // Betreff klar anders als die Erhebungs-Mail («Erhebung … eröffnet»), weil beide kurz nacheinander ankommen können
-    const subject = o.reset ? 'Neues Passwort: Selbsteinschätzung digitale Kompetenzen'
-      : `Ihr persönlicher Zugang: Selbsteinschätzung digitale Kompetenzen${o.roleText ? ' (' + o.roleText.trim() + ')' : ''}`;
-    const personal = 'Der Link ist persönlich. Bitte leiten Sie diese E-Mail nicht weiter: Wer den Link öffnet, richtet damit den Zugang für sich ein.';
-    const body = o.reset
-      ? `Guten Tag${o.name ? ' ' + o.name : ''}\n\nÜber den folgenden Link legen Sie für den Zugang «${o.username}» ein neues Passwort fest:\n\n${link}\n\nDer Link gilt 24 Stunden (bis ${dateTime(o.expires_at)}) und nur einmal. ${personal}\n\nFreundliche Grüsse\n${o.from || ''}`
-      : `Guten Tag${o.name ? ' ' + o.name : ''}\n\nSie erhalten einen persönlichen Zugang zur Selbsteinschätzung «Digitale Kompetenzen von Lehrpersonen» des Kantons Schwyz, als ${o.roleText}. Über den folgenden Link legen Sie Benutzername und Passwort selbst fest:\n\n${link}\n\nDer Link gilt bis ${date(o.expires_at)} und nur einmal. Danach melden Sie sich unter ${location.origin}/${o.admin ? 'admin' : 'leitung'} an.${o.admin ? '' : leader ? ' Dort finden Sie unter «Erhebungen» den Link für Ihre Lehrpersonen, den Rücklauf und später die Auswertung Ihres Schulhauses.' : `\n\nKurzanleitung für Rektorate und Hauptschulleitungen (PDF, drei Seiten):\n${location.origin}/kurzanleitung-rektorate.pdf`}\n\n${personal}\n\nFreundliche Grüsse\n${o.from || ''}`;
+    const rektorat = /^Rektorat\/Hauptschulleitung\b/.test(o.roleText || '');
+    const login = `${location.origin}/${o.admin ? 'admin' : 'leitung'}`;
+    const gilt = `(gilt bis ${date(o.expires_at)}, nur einmal)`;
+    const persoenlich = du ? 'Der Link ist persönlich. Bitte leite diese E-Mail nicht weiter.' : 'Der Link ist persönlich. Bitte leiten Sie diese E-Mail nicht weiter.';
+    const anleitung = `Kurzanleitung (PDF, 3 Seiten): ${location.origin}/kurzanleitung-rektorate.pdf`;
+    if (o.reset) {
+      const subject = betreff(du ? 'Link für dein neues Passwort' : 'Link für Ihr neues Passwort');
+      const body = `${anrede(o)}
+
+${du ? `Über den folgenden Link legst du für den Zugang «${o.username}» ein neues Passwort fest` : `Über den folgenden Link legen Sie für den Zugang «${o.username}» ein neues Passwort fest`}:
+${link}
+
+Der Link gilt 24 Stunden (bis ${dateTime(o.expires_at)}) und nur einmal. ${persoenlich}
+
+${gruss(o)}`;
+      return { link, subject, body };
+    }
+    const subject = betreff(`${du ? 'Dein' : 'Ihr'} Zugang ${alsText((o.roleText || '').trim())}`);
+    let body;
+    if (!du && rektorat) {
+      // Mail 1: AVS an Rektorat/Hauptschulleitung (nach dem Infoschreiben des AVS)
+      const r = o.round || {};
+      body = `${anrede(o)}
+
+Wie im Infoschreiben des AVS angekündigt, erhalten Sie hier Ihren Zugang zur Erhebung «${r.title || PRODUKT}».
+
+Ihre Aufgaben, bis ${bisDatum(r.setup_by)}:
+1. Zugang einrichten: ${link} ${gilt}
+2. Nach der Anmeldung «Jetzt einrichten» wählen: Schulhäuser erfassen, Schulleitungen einladen, Erhebung eröffnen
+3. Den Link für die Lehrpersonen verteilen, entweder selbst oder über die Schulleitungen. Die Lehrpersonen füllen bis ${bisDatum(r.due_by)} aus.
+
+${anleitung}
+Anmeldung später: ${login}
+
+${persoenlich}
+Fragen: avs@sz.ch
+
+${gruss(o)}`;
+    } else if (du && leader) {
+      // Mail 2: Rektorat/Hauptschulleitung an Schulleitung. Mit laufender Erhebung steht der Auftrag gleich drin,
+      // darum erhält eine eingeladene Schulleitung keine zusätzliche Erhebungs-Mail.
+      const c = o.campaign;
+      const school = (o.roleText || '').replace(/^Schulleitung\s*/, '');
+      const teil = !c || c.round_id ? `an der kantonalen Erhebung «${PRODUKT}» teil` : `an der Erhebung «${c.title}» teil`;
+      body = `${anrede(o)}
+
+${school || 'Dein Schulhaus'} nimmt ${teil}. Die Lehrpersonen schätzen sich online selbst ein, ohne Namen und in etwa 20 Minuten. Du siehst danach die zusammengefasste Auswertung deines Schulhauses.
+
+${c ? `Deine Aufgaben:
+1. Zugang einrichten: ${link} ${gilt}
+2. Unter «Erhebungen» die fertige E-Mail an deine Lehrpersonen öffnen und verschicken.${c.due_date ? ` Die Lehrpersonen füllen bis ${dueLong(c.due_date)} aus.` : ''}` : `Zugang einrichten: ${link} ${gilt}
+Nach der Anmeldung siehst du Rücklauf und Auswertung deines Schulhauses.`}
+
+Anmeldung später: ${login}
+
+${persoenlich}
+
+${gruss(o)}`;
+    } else {
+      // Übrige Zugänge: AVS an Schulleitung oder AVS-Konto (Sie), Rektorat an weitere Personen (du)
+      const intro = du
+        ? `Du erhältst einen persönlichen Zugang zur Erhebung «${PRODUKT}» ${alsText(o.roleText)}.`
+        : `Sie erhalten einen persönlichen Zugang zur Erhebung «${PRODUKT}» ${alsText(o.roleText)}.`;
+      const traeger = !o.admin && !leader;
+      body = `${anrede(o)}
+
+${intro}
+
+Zugang einrichten: ${link} ${gilt}
+${du ? 'Danach meldest du dich' : 'Danach melden Sie sich'} unter ${login} an.${traeger ? '\n\n' + anleitung : ''}
+
+${persoenlich}
+
+${gruss(o)}`;
+    }
     return { link, subject, body };
   }
   const mailtoHref = (to, m) => `mailto:${encodeURIComponent(to || '')}?subject=${encodeURIComponent(m.subject)}&body=${encodeURIComponent(m.body)}`;
@@ -244,5 +327,5 @@
     if (m.status === 'failed') el.insertAdjacentHTML('afterbegin', `<p class="small" style="margin-bottom:10px"><b>Die E-Mail an ${esc(m.to || o.email || '')} konnte nicht verschickt werden.</b> ${esc(m.error || '')} Bitte den Link selbst weitergeben oder später «Erneut senden».</p>`);
   }
 
-  window.UI = { inviteChip, userChip, bindChips, inviteResult, ITEMS, LV, $, $$, esc, fmt, date, dueShort, dueLong, duePast, api, levelsStrip, richText, introHTML, levelTag, radarSVG, meter, badge, download, today, confirmButton, copyText, heatTable, inviteLink, inviteMail, invitePanel, mailtoHref };
+  window.UI = { inviteChip, userChip, bindChips, inviteResult, ITEMS, LV, $, $$, esc, fmt, date, dueShort, dueLong, duePast, api, levelsStrip, richText, introHTML, levelTag, radarSVG, meter, badge, download, today, confirmButton, copyText, heatTable, inviteLink, inviteMail, invitePanel, mailtoHref, PRODUKT, betreff, vorname };
 })();

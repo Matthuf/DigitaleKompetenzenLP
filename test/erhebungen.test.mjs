@@ -87,5 +87,14 @@ export default async function (B) {
   await expectErr(rek('POST', 'leitung/campaigns', { title: 'Eigene 2', schoolIds: [S['Schulhaus A']] }), 409, 'Neue Vorgabe: eigene Erhebung erst nach Teilnahme daran');
   await ad('PATCH', 'admin/rounds/' + round2, { active: false });
   ok((await rek('GET', 'leitung/context')).vorgabe === round, 'Nicht mehr wählbare Vorgabe: die vorherige gilt wieder');
+  // Kantonales Zeitfenster der Vorgabe (Mailkette 2.12.2026): für die Einladung an Rektorate und als Vorschlag im Assistenten
+  await ad('PATCH', 'admin/rounds/' + round, { setupBy: '2027-01-15', dueBy: '2027-02-12' });
+  const zr = (await ad('GET', 'admin/rounds')).find((x) => x.id === round);
+  ok(zr.setup_by === '2027-01-15' && zr.due_by === '2027-02-12', 'Zeitfenster der Vorgabe gespeichert');
+  ok((await rek('GET', 'leitung/context')).rounds.find((x) => x.id === round).due_by === '2027-02-12', 'Rektorat sieht «Ausfüllen bis» der Vorgabe');
+  await expectErr(ad('PATCH', 'admin/rounds/' + round, { dueBy: '12.2.2027' }), 400, 'Ungültiges Datum abgelehnt');
+  await ad('PATCH', 'admin/rounds/' + round, { setupBy: null });
+  ok((await ad('GET', 'admin/rounds')).find((x) => x.id === round).setup_by === null, 'Zeitfenster lässt sich wieder leeren');
+  await expectErr(rek('PATCH', 'admin/rounds/' + round, { dueBy: '2027-03-01' }), 403, 'Nur das AVS setzt das Zeitfenster');
   return res;
 }
